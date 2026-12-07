@@ -1,0 +1,4 @@
+{
+    "name": "rebond",
+    "window": { "title": "Rebond", "width": 960, "height": 640, "lowLatency": true }
+}

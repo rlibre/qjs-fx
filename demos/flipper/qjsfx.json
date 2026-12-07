@@ -1,0 +1,4 @@
+{
+    "name": "flipper",
+    "window": { "title": "Flipper", "width": 1040, "height": 800, "lowLatency": true }
+}

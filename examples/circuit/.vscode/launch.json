@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "qjsfx debug",
+            "type": "node",
+            "request": "attach",
+            "address": "127.0.0.1",
+            "port": 9339,
+            "autoAttachChildProcesses": false,
+            "attachExistingChildren": false,
+            "skipFiles": [],
+            "sourceMaps": false,
+            "enableContentValidation": false
+        }
+    ]
+}

@@ -1,0 +1,385 @@
+--          _          __
+--  __ _   (_)   ___  / _| __ __  qjsfx - 2D games and graphics in JavaScript
+-- / _` |  | |  (_-< |  _| \ \ /  Author: Etienne Cochard + Opus 5.5
+-- \__, | _/ |  /__/ |_|   /_\_\  Copyright (c) 2026 R-LIBRE INGENIERIE
+--    |_| |__/                    SPDX-License-Identifier: MIT (see LICENSE)
+
+-- qjsfx build, on the model of qjsx's.
+--   premake5 gmake --cc=gcc --shell=posix
+--   make -C build config=release        (or config=debug)
+--
+-- Configurations:
+--   Debug     no optimization, debug info, asserts (JS_FreeRuntime checks for leaks)
+--   Release   optimized, no debug info, symbols stripped
+--
+-- Projects:
+--   qjsfx-engine         the engine (engine/qjsx, from qjsx) WITH its compiler, static library
+--   qjsfx-engine-target  the same without compiler (no eval), for qjsfx-run
+--   qjsfx-freetype       FreeType 2.15.0 (3rdparty), the modules of graphics/qjsfx_ftmodule.h
+--   qjsfx-lodepng        lodepng (3rdparty), the PNG decoder only (graphics/png_image.cpp)
+--   qjsfx-mixer          SDL3_mixer 3.2.6 (3rdparty), built here with four decoders only
+--   qjsfx                the tool: compiles a project into a package (qjsfx build),
+--                        a library into a .qjslib (qjsfx mklib); makes
+--                        stdlib.qjslib next to itself after its link
+--   qjsfx-run            runs a package in a window
+--
+-- Folders: engine/ (QuickJS), common/ (jsbind, runtime: from qjsx),
+-- graphics/ (the 2D renderer on WebGPU, fonts, images), app/ (qjsfx-run:
+-- the window, the JS thread, the native modules), tool/ (the tool, its
+-- commands in tool/js), lib/stdlib (the standard library), tools/ (build
+-- helpers). Headers are included by their name
+-- alone: every folder below is in the include path, and no two headers share
+-- a name.
+
+local QJSX = "engine/qjsx"
+local QUICKJS_VERSION = io.readfile(QJSX .. "/VERSION"):gsub("%s+", "")
+local SDL = "3rdparty/SDL3-3.4.22/x86_64-w64-mingw32"
+local WGPU = "3rdparty/wgpu-native-29.0.1.1"
+local FREETYPE = "3rdparty/freetype-2.15.0"
+local LODEPNG = "3rdparty/lodepng-079d5f9"
+local MIXER = "3rdparty/SDL3_mixer-3.2.6"
+-- SDL3 built static by us from its sources (3rdparty/SDL3-src, CMake: see
+-- .claude/notes/step4.md), for the player only.
+local SDL_STATIC = "3rdparty/SDL3-src/build-static/libSDL3.a"
+local EMBED_TOOL = path.getabsolute("tools/embed-js.lua")
+
+-- The typings of the API of the programs (a .d.ts next to each module),
+-- embedded in the tool as "qjsfx:types" by tools/embed-types.lua (the same
+-- folders as its TYPING_FILES): the tool writes them in each project.
+local EMBED_TYPES = path.getabsolute("tools/embed-types.lua")
+local TYPING_FILES = { "common/runtime/modules/*.d.ts", "app/*.d.ts", "lib/stdlib/src/*.d.ts",
+                       "lib/stdlib/src/*/*.d.ts" }
+
+-- What lodepng is built with, given to lodepng.cpp AND to the code that
+-- includes lodepng.h (both must see the same declarations): the decoder
+-- only, no file functions (files go through common/runtime/files), no
+-- ancillary chunks (text, ICC profiles...: skipped, not parsed), no C++
+-- wrappers. Why: graphics/png_image.cpp.
+local LODEPNG_DEFINES = {
+    "LODEPNG_NO_COMPILE_ENCODER",
+    "LODEPNG_NO_COMPILE_DISK",
+    "LODEPNG_NO_COMPILE_ANCILLARY_CHUNKS",
+    "LODEPNG_NO_COMPILE_CPP",
+}
+
+workspace "qjsfx"
+    configurations { "Debug", "Release" }
+    location "build"
+    targetdir "bin/%{cfg.buildcfg}"
+    objdir "build/obj/%{prj.name}/%{cfg.buildcfg}"
+
+    -- On Windows the executables are static: MinGW's runtime (libgcc,
+    -- libstdc++, winpthread) is linked in. Else Windows takes the first
+    -- copies of its DLLs found through the PATH, which may come from another
+    -- MinGW built for another C runtime (a crash in free(): see the notes of
+    -- the trials, toolchain.md).
+    filter "system:windows"
+        linkoptions { "-static" }
+
+    filter "configurations:Debug"
+        defines { "DEBUG" }
+        symbols "On"
+        optimize "Off"
+
+    filter "configurations:Release"
+        defines { "NDEBUG" }
+        symbols "Off"
+        optimize "Speed"
+        linkoptions { "-s" }
+
+    filter {}
+
+-- The engine as a static library. 'withCompiler' false: no compiler/ (no
+-- eval), as qjsfx-run, which gets its code as bytecode in a package.
+local function engineLibrary(name, withCompiler)
+    project(name)
+        kind "StaticLib"
+        language "C"
+        cdialect "gnu11"
+        includedirs { QJSX }
+        defines { "_GNU_SOURCE", 'CONFIG_VERSION="' .. QUICKJS_VERSION .. '"' }
+        buildoptions { "-fwrapv", "-Wall", "-Wno-array-bounds", "-Wno-format-truncation", "-Wno-infinite-recursion" }
+        files {
+            QJSX .. "/core/*.c",
+            QJSX .. "/bytecode/*.c",
+            QJSX .. "/builtins/*.c",
+            QJSX .. "/cutils.c",
+            QJSX .. "/dtoa.c",
+            QJSX .. "/libregexp.c",
+            QJSX .. "/libunicode.c",
+        }
+        if withCompiler then
+            files { QJSX .. "/compiler/*.c" }
+        else
+            defines { "QJSX_NO_COMPILER" }
+        end
+        filter "system:windows"
+            defines { "__USE_MINGW_ANSI_STDIO" }
+        filter {}
+end
+
+engineLibrary("qjsfx-engine", true)
+engineLibrary("qjsfx-engine-target", false)
+
+-- SDL3 and wgpu-native stay DLLs: their import libraries given as files,
+-- which -static accepts (a -l would look for static libraries; premake
+-- turns a 'links' entry with a path into a -l, and drops "SDL3.dll"). The
+-- link options come after the objects on gmake's link line, where an archive
+-- must be, but BEFORE the 'links': a static library that calls SDL
+-- (SDL3_mixer) is given as a link option before them (qjsfx-run). Their
+-- DLLs are copied next to the executable. 'withWgpu': only qjsfx-run draws.
+local function linkDlls(withWgpu)
+    linkoptions { '"' .. path.getabsolute(SDL .. "/lib/libSDL3.dll.a") .. '"' }
+    postbuildcommands { 'cp "' .. path.getabsolute(SDL .. "/bin/SDL3.dll") .. '" "%{cfg.targetdir}/"' }
+
+    if withWgpu then
+        linkoptions { '"' .. path.getabsolute(WGPU .. "/lib/libwgpu_native.dll.a") .. '"' }
+        postbuildcommands { 'cp "' .. path.getabsolute(WGPU .. "/lib/wgpu_native.dll") .. '" "%{cfg.targetdir}/"' }
+    end
+
+    filter "system:windows"
+        links { "bcrypt", "ws2_32" }   -- BCryptGenRandom (sys::randomBytes), the sockets (common/net)
+    filter {}
+end
+
+-- What the two executables share: jsbind, the runtime and the sockets
+-- (from qjsx).
+local function runtimeSources()
+    includedirs {
+        QJSX,
+        "common/jsbind",
+        "common/runtime",
+        "common/runtime/modules",
+        "common/net",
+        SDL .. "/include",
+    }
+    defines { 'CONFIG_VERSION="' .. QUICKJS_VERSION .. '"' }
+    buildoptions { "-fno-exceptions", "-fno-rtti", "-Wall" }
+    files {
+        "common/jsbind/*.h",
+        "common/runtime/*.h",
+        "common/runtime/*.cpp",
+        "common/runtime/modules/*.h",
+        "common/runtime/modules/*.cpp",
+        "common/net/*.h",
+        "common/net/*.cpp",
+    }
+end
+
+-- FreeType, without its CMake: one file per module (it includes the rest),
+-- as its docs/INSTALL.ANY says; the modules of graphics/qjsfx_ftmodule.h,
+-- chosen in place of FreeType's own list. ftgzip: the sfnt module reads WOFF
+-- fonts with it (FT_CONFIG_OPTION_USE_ZLIB, on by default).
+project "qjsfx-freetype"
+    kind "StaticLib"
+    language "C"
+    includedirs { "graphics", FREETYPE .. "/include" }
+    defines { "FT2_BUILD_LIBRARY", 'FT_CONFIG_MODULES_H="qjsfx_ftmodule.h"' }
+    files {
+        FREETYPE .. "/src/base/ftsystem.c",
+        FREETYPE .. "/src/base/ftinit.c",
+        FREETYPE .. "/src/base/ftdebug.c",
+        FREETYPE .. "/src/base/ftbase.c",
+        FREETYPE .. "/src/base/ftbbox.c",
+        FREETYPE .. "/src/base/ftglyph.c",
+        FREETYPE .. "/src/base/ftbitmap.c",
+        FREETYPE .. "/src/base/ftmm.c",
+        FREETYPE .. "/src/sfnt/sfnt.c",
+        FREETYPE .. "/src/truetype/truetype.c",
+        FREETYPE .. "/src/cff/cff.c",
+        FREETYPE .. "/src/psaux/psaux.c",
+        FREETYPE .. "/src/psnames/psnames.c",
+        FREETYPE .. "/src/pshinter/pshinter.c",
+        FREETYPE .. "/src/autofit/autofit.c",
+        FREETYPE .. "/src/smooth/smooth.c",
+        FREETYPE .. "/src/sdf/sdf.c",
+        FREETYPE .. "/src/gzip/ftgzip.c",
+    }
+
+-- lodepng, the PNG decoder only (LODEPNG_DEFINES). Its own warnings are not
+-- ours: built without -Wall.
+project "qjsfx-lodepng"
+    kind "StaticLib"
+    language "C++"
+    cppdialect "C++17"
+    includedirs { LODEPNG }
+    defines { LODEPNG_DEFINES }
+    files { LODEPNG .. "/lodepng.cpp" }
+
+-- SDL3_mixer, built here (user, 2026-12-05: from its sources, not its DLL;
+-- the one-file executable will need it static anyway) with the decoders of
+-- WAV, OGG Vorbis (stb_vorbis), MP3 (dr_mp3) and FLAC (dr_flac) only: the
+-- others (AIFF, VOC, AU, MIDI, modules, Opus...) are not compiled in, less
+-- to trust (its notes: "only intended for use with trusted content"). Its
+-- sources are compiled whole; a decoder whose DECODER_ define is missing
+-- compiles to nothing. Static: SDL_DECLSPEC is empty without DLL_EXPORT.
+-- Its own warnings are not ours: built without -Wall.
+project "qjsfx-mixer"
+    kind "StaticLib"
+    language "C"
+    cdialect "C99"
+    includedirs { MIXER .. "/include", MIXER .. "/src", MIXER .. "/src/codecs", SDL .. "/include" }
+    defines {
+        "BUILD_SDL",
+        "SDL_BUILD_MAJOR_VERSION=3", "SDL_BUILD_MINOR_VERSION=2", "SDL_BUILD_MICRO_VERSION=6",
+        "DECODER_WAV", "DECODER_OGGVORBIS_STB", "DECODER_MP3_DRMP3", "DECODER_FLAC_DRFLAC",
+    }
+    files { MIXER .. "/src/*.c" }
+
+-- The tool: QuickJS with its compiler, the commands written in JS
+-- (tool/js/name.js, embedded as the modules "qjsfx:name"), and the standard
+-- library (lib/stdlib/src/name.js, embedded as "stdlib/name": the tool needs
+-- stdlib/path itself).
+project "qjsfx"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    runtimeSources()
+    includedirs { "tool" }
+    files {
+        "tool/*.h",
+        "tool/*.cpp",
+        "tool/js/*.js",
+        "lib/stdlib/src/*.js",
+        "common/runtime/modules/globals.d.ts",
+    }
+    links { "qjsfx-engine" }
+
+    filter "files:tool/js/*.js"
+        buildmessage "embedding %{file.name}"
+        buildcommands {
+            'premake5 --file="' .. EMBED_TOOL .. '" embed-js --input="%{file.abspath}"'
+                .. ' --output="%{cfg.objdir}/%{file.basename}.js.cpp" --name="qjsfx:%{file.basename}"',
+        }
+        buildoutputs { "%{cfg.objdir}/%{file.basename}.js.cpp" }
+        buildinputs { EMBED_TOOL }
+        compilebuildoutputs "On"
+
+    filter "files:lib/stdlib/src/*.js"
+        buildmessage "embedding stdlib/%{file.name}"
+        buildcommands {
+            'premake5 --file="' .. EMBED_TOOL .. '" embed-js --input="%{file.abspath}"'
+                .. ' --output="%{cfg.objdir}/stdlib-%{file.basename}.js.cpp" --name="stdlib/%{file.basename}"',
+        }
+        buildoutputs { "%{cfg.objdir}/stdlib-%{file.basename}.js.cpp" }
+        buildinputs { EMBED_TOOL }
+        compilebuildoutputs "On"
+
+    -- every typing in one module; the rule hangs on globals.d.ts and runs
+    -- again when any of them changes
+    filter "files:common/runtime/modules/globals.d.ts"
+        buildmessage "embedding the typings"
+        buildcommands {
+            'premake5 --file="' .. EMBED_TYPES .. '" embed-types --input="' .. path.getabsolute(".")
+                .. '" --output="%{cfg.objdir}/types.cpp"',
+        }
+        buildoutputs { "%{cfg.objdir}/types.cpp" }
+        buildinputs(table.join({ EMBED_TYPES }, os.matchfiles(TYPING_FILES[1]), os.matchfiles(TYPING_FILES[2]),
+                               os.matchfiles(TYPING_FILES[3]), os.matchfiles(TYPING_FILES[4])))
+        compilebuildoutputs "On"
+    filter {}
+
+    linkDlls(false)
+
+    -- The standard library is delivered as a file next to the executable
+    -- (stdlib.qjslib): the tool just linked makes it from lib/stdlib.
+    postbuildmessage "making stdlib.qjslib"
+    postbuildcommands {
+        '"%{cfg.buildtarget.abspath}" mklib "' .. path.getabsolute("lib/stdlib")
+            .. '" --output "%{cfg.targetdir}/stdlib.qjslib"',
+    }
+
+-- The standard library made again when one of its files changed since
+-- stdlib.qjslib was made (the post-build step of the tool makes it only when
+-- the tool is linked again: a change of lib/stdlib alone left it old). The
+-- check is tools/stdlib-check.sh.
+project "qjsfx-stdlib"
+    kind "Makefile"
+    dependson { "qjsfx" }
+    buildmessage "checking stdlib.qjslib"
+    buildcommands {
+        'sh "' .. path.getabsolute("tools/stdlib-check.sh") .. '" "' .. path.getabsolute("lib/stdlib")
+            .. '" "%{cfg.targetdir}"',
+    }
+
+-- qjsfx-run: runs packages in a window, with the agent of the tool and the
+-- debugger stub (common/agent, from qjsx). No compiler (no eval): the code
+-- comes as bytecode, made by the tool.
+project "qjsfx-run"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++17"
+    runtimeSources()
+    includedirs {
+        "common/agent",
+        "graphics",
+        "app",
+        MIXER .. "/include",
+        WGPU .. "/include",
+        FREETYPE .. "/include",
+        LODEPNG,
+    }
+    defines { "QJSX_NO_COMPILER", LODEPNG_DEFINES }
+    files {
+        "common/agent/*.h",
+        "common/agent/*.cpp",
+        "graphics/*.h",
+        "graphics/*.cpp",
+        "app/*.h",
+        "app/*.cpp",
+    }
+    links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
+
+    -- SDL3_mixer calls SDL: before SDL's import library (see linkDlls)
+    dependson { "qjsfx-mixer" }
+    linkoptions { '"%{cfg.targetdir}/qjsfx-mixer.lib"' }
+    linkDlls(true)
+
+-- The player (player/player_main.cpp): qjsfx-run without the agent and the
+-- debugger, everything linked in for one executable file. The same sources
+-- as qjsfx-run but its main, the runner of the agent and its link.
+-- A windowed application (user, 2026-12-07: no console of its own; launched
+-- from a terminal it writes there, player/terminal_output.cpp).
+project "qjsfx-player"
+    kind "WindowedApp"
+    language "C++"
+    cppdialect "C++17"
+    runtimeSources()
+    includedirs {
+        "graphics",
+        "app",
+        MIXER .. "/include",
+        WGPU .. "/include",
+        FREETYPE .. "/include",
+        LODEPNG,
+    }
+    defines { "QJSX_NO_COMPILER", LODEPNG_DEFINES }
+    files {
+        "graphics/*.h",
+        "graphics/*.cpp",
+        "app/*.h",
+        "app/*.cpp",
+        "player/*.cpp",
+    }
+    removefiles { "app/main.cpp", "app/game_runner.*", "app/agent_link.*" }
+    links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
+    dependson { "qjsfx-mixer" }
+
+    -- the static libraries as link options, in the order they need each
+    -- other (see linkDlls): SDL3_mixer calls SDL3; then the system
+    -- libraries they call, as 'links' (after them)
+    linkoptions {
+        '"%{cfg.targetdir}/qjsfx-mixer.lib"',
+        '"' .. path.getabsolute(SDL_STATIC) .. '"',
+        '"' .. path.getabsolute(WGPU .. "/lib/libwgpu_native.a") .. '"',
+    }
+
+    filter "system:windows"
+        -- SDL3 (its sdl3.pc), then wgpu-native, then ours
+        links {
+            "kernel32", "user32", "gdi32", "winmm", "imm32", "ole32", "oleaut32", "version", "uuid",
+            "advapi32", "setupapi", "shell32", "dinput8",
+            "ws2_32", "userenv", "bcrypt", "ntdll", "opengl32", "d3dcompiler", "dxgi", "d3d12",
+            "propsys", "runtimeobject",
+        }
+    filter {}

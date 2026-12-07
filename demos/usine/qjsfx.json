@@ -1,0 +1,4 @@
+{
+    "name": "usine",
+    "window": { "title": "Usine", "width": 960, "height": 640, "lowLatency": true }
+}

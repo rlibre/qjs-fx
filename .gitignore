@@ -1,0 +1,86 @@
+# What the build makes: premake's makefiles and objects, the executables
+/build/
+/bin/
+
+# Work files of the sessions
+/temp/
+
+# What `qjsfx build` makes in each project: its packages (build/) and the
+# typings it writes (.qjsfx/)
+/demos/*/build/
+/demos/*/.qjsfx/
+/examples/*/build/
+/examples/*/.qjsfx/
+/tests/*/build/
+/tests/*/.qjsfx/
+/tests/tool/*/build/
+/tests/tool/*/.qjsfx/
+
+# Written by tests/run-tests.sh (removed then written again by each run)
+/tests/tool/written/jsconfig.json
+
+# Third-party: only what premake5.lua builds or links, and the licences.
+# The downloaded archives are not kept (.claude/notes/dependencies.md says
+# where they come from).
+/3rdparty/downloads/
+
+# SDL3 (MinGW development release): its 64-bit headers, import library and DLL
+/3rdparty/SDL3-3.4.22/*
+!/3rdparty/SDL3-3.4.22/LICENSE.txt
+!/3rdparty/SDL3-3.4.22/README.md
+!/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/
+/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/lib/*
+!/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/lib/libSDL3.dll.a
+
+# SDL3 sources, built static by CMake for the player (.claude/notes/step4.md):
+# not its build folder, nor the projects of other systems, tests, examples, docs
+/3rdparty/SDL3-src/build-static/
+/3rdparty/SDL3-src/SDL3-3.4.22/Xcode/
+/3rdparty/SDL3-src/SDL3-3.4.22/VisualC/
+/3rdparty/SDL3-src/SDL3-3.4.22/VisualC-GDK/
+/3rdparty/SDL3-src/SDL3-3.4.22/android-project/
+/3rdparty/SDL3-src/SDL3-3.4.22/Android.mk
+/3rdparty/SDL3-src/SDL3-3.4.22/wayland-protocols/
+/3rdparty/SDL3-src/SDL3-3.4.22/examples/
+/3rdparty/SDL3-src/SDL3-3.4.22/test/
+/3rdparty/SDL3-src/SDL3-3.4.22/docs/
+/3rdparty/SDL3-src/SDL3-3.4.22/AGENTS.md
+/3rdparty/SDL3-src/SDL3-3.4.22/CLAUDE.md
+
+# SDL3_mixer: its headers and sources (premake5.lua builds src/*.c)
+/3rdparty/SDL3_mixer-3.2.6/*
+!/3rdparty/SDL3_mixer-3.2.6/LICENSE.txt
+!/3rdparty/SDL3_mixer-3.2.6/README.md
+!/3rdparty/SDL3_mixer-3.2.6/include/
+!/3rdparty/SDL3_mixer-3.2.6/src/
+
+# FreeType: its headers and the modules premake5.lua builds
+/3rdparty/freetype-2.15.0/*
+!/3rdparty/freetype-2.15.0/LICENSE.TXT
+!/3rdparty/freetype-2.15.0/README
+!/3rdparty/freetype-2.15.0/include/
+!/3rdparty/freetype-2.15.0/src/
+/3rdparty/freetype-2.15.0/src/*
+!/3rdparty/freetype-2.15.0/src/autofit/
+!/3rdparty/freetype-2.15.0/src/base/
+!/3rdparty/freetype-2.15.0/src/cff/
+!/3rdparty/freetype-2.15.0/src/gzip/
+!/3rdparty/freetype-2.15.0/src/psaux/
+!/3rdparty/freetype-2.15.0/src/pshinter/
+!/3rdparty/freetype-2.15.0/src/psnames/
+!/3rdparty/freetype-2.15.0/src/sdf/
+!/3rdparty/freetype-2.15.0/src/sfnt/
+!/3rdparty/freetype-2.15.0/src/smooth/
+!/3rdparty/freetype-2.15.0/src/truetype/
+# its two licences (LICENSE.TXT names them)
+!/3rdparty/freetype-2.15.0/docs/
+/3rdparty/freetype-2.15.0/docs/*
+!/3rdparty/freetype-2.15.0/docs/FTL.TXT
+!/3rdparty/freetype-2.15.0/docs/GPLv2.TXT
+
+# The notes of the Claude Code sessions: kept on this machine only
+/.claude/
+
+# Kenney's "3D Road Tiles" archive: the tiles used are already in
+# examples/circuit/src/tiles, with their licence
+/examples/kenney_3d-road-tiles.zip

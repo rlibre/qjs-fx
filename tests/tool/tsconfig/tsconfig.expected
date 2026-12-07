@@ -1,0 +1,4 @@
+{
+    // the project's own: qjsfx must not change it
+    "compilerOptions": { "checkJs": true }
+}

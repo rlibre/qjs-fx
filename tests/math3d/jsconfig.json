@@ -1,0 +1,17 @@
+{
+    "compilerOptions": {
+        "target": "esnext",
+        "module": "esnext",
+        "moduleResolution": "bundler",
+        "lib": [
+            "esnext"
+        ],
+        "types": [
+            "./.qjsfx/types"
+        ]
+    },
+    "exclude": [
+        ".qjsfx",
+        "build/packages"
+    ]
+}

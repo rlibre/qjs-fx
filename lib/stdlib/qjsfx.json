@@ -1,0 +1,19 @@
+{
+    "name": "stdlib",
+    "version": "0.1.0",
+    "modules": {
+        "path": "src/path.js",
+        "ui": "src/ui/ui.js",
+        "ui/theme": "src/ui/theme.js",
+        "ui/component": "src/ui/component.js",
+        "ui/box": "src/ui/box.js",
+        "ui/controls": "src/ui/controls.js",
+        "ui/scroll": "src/ui/scroll.js",
+        "ui/list": "src/ui/list.js",
+        "ui/textfield": "src/ui/textfield.js",
+        "ui/containers": "src/ui/containers.js",
+        "ui/popups": "src/ui/popups.js",
+        "ui/canvas": "src/ui/canvas.js",
+        "ui/gauge": "src/ui/gauge.js"
+    }
+}
