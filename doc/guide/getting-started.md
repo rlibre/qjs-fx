@@ -4,9 +4,20 @@ This page builds qjsfx from its repository, creates a first project, builds it i
 
 ## Building qjsfx
 
-qjsfx is built with premake5, gcc and GNU make (the reference setup is MinGW-w64 gcc on Windows). The third-party libraries (SDL3, wgpu-native, FreeType, lodepng, SDL3_mixer) are in `3rdparty/` and are built or linked by the same build.
+qjsfx is built with premake5, gcc, GNU make and CMake (the reference setup is MinGW-w64 gcc on Windows). The third-party libraries (SDL3, wgpu-native, FreeType, lodepng, SDL3_mixer) are in `3rdparty/` and are built or linked by the same build, except one.
 
-From the root of the repository:
+That one is SDL3 for `qjsfx-player`, which links it statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the link of `qjsfx-player` fails):
+
+```sh
+cd 3rdparty/SDL3-src
+cmake -S SDL3-3.4.22 -B build-static -G "Unix Makefiles" \
+    -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
+    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+make -C build-static -j8
+cd ../..
+```
+
+It makes `3rdparty/SDL3-src/build-static/libSDL3.a`. Then, from the root of the repository:
 
 ```sh
 premake5 gmake --cc=gcc --shell=posix
