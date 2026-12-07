@@ -1,5 +1,7 @@
 # qjsfx
 
+![qjsfx: program and debug QuickJS desktop games](doc/images/banner.png)
+
 2D and 3D games and graphics programs in JavaScript.
 
 A program is a set of ES modules whose main module exports `load()`, `update(dt)` and `draw(g)`; the runner calls them each frame. qjsfx is built on QuickJS (the JavaScript engine), WebGPU through wgpu-native (the drawing) and SDL3 (the window, the input and the sound).
