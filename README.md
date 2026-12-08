@@ -77,6 +77,7 @@ The changes made to QuickJS are in [doc/engine-changes.md](doc/engine-changes.md
 | `demos/rebond` | a brick breaker, with sounds, music and menus |
 | `demos/usine` | a platformer: a robot in a factory |
 | `demos/flipper` | a pinball, with nudge and tilt |
+| `demos/empilo` | falling blocks of 3 to 5 cells, a reserve, a demo played by an AI |
 
 ## Layout
 

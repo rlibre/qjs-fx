@@ -1,0 +1,4 @@
+{
+    "name": "empilo",
+    "window": { "title": "Empilo", "width": 960, "height": 640, "lowLatency": true }
+}

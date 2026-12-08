@@ -1102,8 +1102,8 @@ There is no option to set another scale.
 
 ## A HUD and menus over a game
 
-The demos (`demos/rebond`, `demos/usine`, `demos/flipper`) show the interface
-over a game that keeps running:
+The demos (`demos/rebond`, `demos/usine`, `demos/flipper`, `demos/empilo`)
+show the interface over a game that keeps running:
 
 - `draw(g)` draws the game, then `ui.draw(g)`: a `Page` has no background, so
   the game shows around the components.
