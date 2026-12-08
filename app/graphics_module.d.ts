@@ -158,6 +158,20 @@ declare module "qjsfx/graphics" {
          * Its height in pixels.
          */
         readonly height: number;
+
+        /**
+         * Replaces its pixels: all of them, or those of the rectangle
+         * `rect` only. `pixels` are RGBA bytes, not premultiplied, row by
+         * row (as {@link newImage} takes them), `width` x `height` pixels of
+         * the image or of `rect`. They are copied: the program may change
+         * them at once. The frames built from now draw the new pixels.
+         *
+         * @param rect the pixels replaced, all four given; the whole image
+         * without it.
+         * @throws RangeError when `rect` is not within the image, or when
+         * `pixels` holds fewer bytes than needed.
+         */
+        replacePixels(pixels: Uint8Array, rect?: { x: number; y: number; width: number; height: number }): void;
     }
 
     /**
@@ -307,6 +321,26 @@ declare module "qjsfx/graphics" {
         draw(image: Image, x: number, y: number, angle?: number, scale?: number): void;
 
         /**
+         * Triangles of the program's vertices, in one call: a mesh, a
+         * polygon, light (with `blend("add")`). `positions` holds x, y of
+         * each vertex (pixels; the transform applies). `colors`, if given,
+         * holds r, g, b, a (0..1) of each vertex, multiplied by the current
+         * color (without it: the current color); the color is blended
+         * across each triangle. `indices`, if given, names three vertices a
+         * triangle (a vertex may be in several); without it the vertices go
+         * three by three. The clip and the blend mode apply; the edges are
+         * smoothed only with msaa.
+         *
+         * @param colors null or left out: the current color.
+         * @param indices null or left out: three vertices a triangle.
+         * @throws TypeError when an array is not of its kind.
+         * @throws RangeError when the lengths do not match (2 numbers a
+         * vertex, 4 colors' numbers a vertex, 3 indices a triangle) or an
+         * index names no vertex.
+         */
+        triangles(positions: Float32Array, colors?: Float32Array | null, indices?: Uint16Array | Uint32Array | null): void;
+
+        /**
          * A line of text in the current font, (x, y) the top left of the line.
          * Nothing without a font (`g.font()`).
          */
@@ -320,14 +354,46 @@ declare module "qjsfx/graphics" {
         font(font: Font): void;
 
         /**
-         * Saves the current transform (32 at most).
+         * How what follows mixes with what is already drawn under it, until
+         * the next call or `pop()`; each frame starts in `"alpha"`. Shapes,
+         * images and text alike (not the 3D models).
+         *
+         * - `"alpha"`: it covers what is under it, as far as it is opaque
+         *   (paint);
+         * - `"add"`: its color is added to what is under it, toward white
+         *   (light: glows, fire, sparks);
+         * - `"multiply"`: what is under it is multiplied by its color (a
+         *   tinted glass: white changes nothing, black darkens all).
+         *
+         * @throws TypeError for another mode.
+         */
+        blend(mode: "alpha" | "add" | "multiply"): void;
+
+        /**
+         * Draws what follows (shapes, images, text, triangles) with a shader
+         * of the program, until the next call or `pop()`; each frame starts
+         * with qjsfx's own. The 3D models are not concerned.
+         *
+         * @param shader null: qjsfx's own shader again.
+         * @param params the numbers the shader reads as `params` (16
+         *   `vec4f`: `params[0].x` is `params[0]` here), 64 at most, the
+         *   others 0. null or left out: all 0.
+         * @param images the images the shader reads as `image0` .. `image2`,
+         *   3 at most; null in the array or left out: white.
+         * @throws TypeError when an argument is not of its kind.
+         * @throws RangeError for more than 64 params or 3 images.
+         */
+        shader(shader: Shader | null, params?: Float32Array | null, images?: (Image | null)[] | null): void;
+
+        /**
+         * Saves the current transform, blend mode and shader (32 at most).
          *
          * @throws RangeError when 32 are saved already.
          */
         push(): void;
 
         /**
-         * Restores the transform saved last.
+         * Restores the transform, blend mode and shader saved last.
          *
          * @throws RangeError when none is saved.
          */
@@ -422,6 +488,51 @@ declare module "qjsfx/graphics" {
      *   `{ type: "bytes" }`, for instance).
      */
     function newModel(file: Uint8Array): Model;
+
+    /**
+     * A shader of the program, made by {@link newShader}. Chosen by
+     * `g.shader()`.
+     *
+     * Dropping the object frees it once no frame draws with it any more.
+     */
+    class Shader {
+        /**
+         * Made by {@link newShader} only.
+         */
+        private constructor();
+    }
+
+    /**
+     * A shader of the program, from its WGSL: an `effect` function that
+     * gets the color of each pixel as qjsfx draws it and returns the color
+     * to draw (as LÖVE's `effect`):
+     *
+     * ```wgsl
+     * fn effect(color: vec4f, uv: vec2f, pixel: vec2f) -> vec4f {
+     *     return color * vec4f(1.0, 0.5 + 0.5 * sin(params[0].x), 1.0, 1.0);
+     * }
+     * ```
+     *
+     * - `color`: the color of the pixel (the texture times the current
+     *   color, the edge of the shape smoothed), premultiplied by its alpha;
+     * - `uv`: 0..1 across the shape (its box, the square around a disc or a
+     *   ring), or the texture's coordinates of an image or text;
+     * - `pixel`: the pixel in the window (its middle), pixels from the top
+     *   left.
+     *
+     * The code may use `params` (`array<vec4f, 16>`: the numbers given to
+     * `g.shader()`), `screen` (`vec2f`: the window's size, pixels),
+     * `texel(uv)` (the image being drawn, read anywhere) and `image0(uv)`,
+     * `image1(uv)`, `image2(uv)` (the images given to `g.shader()`; white
+     * without). The names starting with `qx` or `QX_` are qjsfx's own.
+     *
+     * The code may come as a string, or from a `.wgsl` file of the project:
+     * `import waterCode from "./water.wgsl" with { type: "text" };`.
+     *
+     * @throws SyntaxError when the WGSL does not compile, with the
+     *   compiler's message (its lines are those of `code`).
+     */
+    function newShader(code: string): Shader;
 
     /**
      * A linear gradient from (x1, y1) (offset 0) to (x2, y2) (offset 1).

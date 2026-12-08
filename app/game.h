@@ -38,6 +38,7 @@
 struct Game {
     FrameExchange     *exchange;       // shared with the render thread; borrowed
     FT_Library         library;        // FreeType, made by openGame()
+    WGPUDevice         device;         // the GPU's, borrowed: the program's shaders are compiled on the JS thread
 };
 
 // What a run adds to the hooks of the game (the debugger's, game_runner.cpp);

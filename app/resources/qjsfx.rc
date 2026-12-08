@@ -1,0 +1,5 @@
+// The icon of the executables of qjsfx (qjsfx-run, qjsfx, qjsfx-player, and
+// so of a game made by `qjsfx build --executable`, a copy of the player):
+// compiled by windres (premake5.lua). The first icon of a file is the one
+// the Explorer shows. Written by hand; qjsfx.ico by tools/make-icon.ps1.
+1 ICON "qjsfx.ico"

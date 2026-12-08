@@ -6,13 +6,13 @@ This page builds qjsfx from its repository, creates a first project, builds it i
 
 qjsfx is built with premake5, gcc, GNU make and CMake (the reference setup is MinGW-w64 gcc on Windows). The third-party libraries (SDL3, wgpu-native, FreeType, lodepng, SDL3_mixer) are in `3rdparty/` and are built or linked by the same build, except one.
 
-That one is SDL3 for `qjsfx-player`, which links it statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the link of `qjsfx-player` fails):
+That one is SDL3 for `qjsfx-player`, which links it statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the link of `qjsfx-player` fails). It is built without the parts qjsfx does not use (its 2D renderer, its GPU API, OpenGL and Vulkan, camera, sensors, power, dialogs, tray), which makes each executable about 1 MB smaller; the gamepads stay:
 
 ```sh
 cd 3rdparty/SDL3-src
 cmake -S SDL3-3.4.22 -B build-static -G "Unix Makefiles" \
     -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
-    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF     -DSDL_GPU=OFF -DSDL_RENDER=OFF -DSDL_CAMERA=OFF -DSDL_SENSOR=OFF -DSDL_POWER=OFF     -DSDL_DIALOG=OFF -DSDL_TRAY=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=OFF
 make -C build-static -j8
 cd ../..
 ```
@@ -34,6 +34,8 @@ make -j8 -C build config=release
 | `stdlib.qjslib` | the standard library (`stdlib/path`, `stdlib/ui`), made by the tool right after its own link |
 
 The tool finds `stdlib.qjslib` and `qjsfx-player` next to itself: keep these files together. On Windows the folder also holds `SDL3.dll` and `wgpu_native.dll`, which `qjsfx-run` needs.
+
+wgpu-native comes built in the repository (`3rdparty/wgpu-native-29.0.1.1/lib`): its static library for the player, its DLL for `qjsfx-run`. They are built from its sources (`3rdparty/wgpu-native-src`) with only what qjsfx uses: the Vulkan and Direct3D 12 back ends, shaders in WGSL, optimized for size, which makes each executable about 7 MB smaller than with the release of wgpu-native. There is no need to build them again; to do it (another version, other options), `tools/build-wgpu.sh` says what it needs (Rust with the target `x86_64-pc-windows-gnu`, and `libclang.dll`) and how to call it.
 
 The examples below call the tools by their path from the root of the repository (`bin/Release/qjsfx`); add `bin/Release` to your `PATH` to call them by name.
 

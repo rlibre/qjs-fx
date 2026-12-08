@@ -9,6 +9,7 @@
 
 #include "files.h"
 #include "memory.h"
+#include "paths.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -691,9 +692,7 @@ char *absolutePath(const char *path) {
         return nullptr;
     }
 
-    size_t size = strlen(directory) + 1 + strlen(path) + 1;
-    char *joined = (char *)memory::allocate(size);
-    snprintf(joined, size, "%s/%s", directory, path);
+    char *joined = paths::join(directory, path);
     memory::release(directory);
     return joined;
 }
@@ -919,8 +918,6 @@ bool isAbsolute(const char *path) {
     return fromRoot;
 }
 
-namespace {
-
 /**
  * Length of the root of an absolute path with '/' separators, which ".."
  * cannot climb above: "C:/" (3), "//server/share/" (UNC), "/" (1).
@@ -942,6 +939,8 @@ size_t rootLength(const char *path) {
     // the root of the file system
     return path[0] == '/' ? 1 : 0;
 }
+
+namespace {
 
 /**
  * Resolves "." and ".." and removes repeated and trailing '/' in an
@@ -1097,9 +1096,7 @@ char *realPath(const char *path) {
 
     // the real part + the missing part, normalized
     const char *rest = absolute + cut;
-    size_t size = strlen(existing) + strlen(rest) + 2;
-    char *result = (char *)memory::allocate(size);
-    snprintf(result, size, "%s/%s", existing, rest);
+    char *result = paths::join(existing, rest);
     memory::release(existing);
     memory::release(absolute);
     normalize(result);

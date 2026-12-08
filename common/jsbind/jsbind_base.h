@@ -111,5 +111,13 @@ struct Slot {
                   "JS_EXPORT: more than 64 exports (or __COUNTER__ uses) since JS_CLASS in this class");
 };
 
+/**
+ * The slot of no member: JS_CLASS declares a jsRegister taking it, so that
+ * the name exists in a class without any JS_EXPORT, and asking whether a
+ * slot has a member (ClassAccess::HasSlot) is a failed overload, not an
+ * unknown name.
+ */
+struct NoSlot {};
+
 } // namespace detail
 } // namespace js

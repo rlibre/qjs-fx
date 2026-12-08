@@ -5,12 +5,20 @@
  *    |_| |__/                    SPDX-License-Identifier: MIT (see LICENSE)
  */
 
-// Float32Arrays given by a program to a native module (matrices, vectors of
-// "qjsfx/math3d" and "qjsfx/graphics"): their floats read and written in
-// place, never copied. JS thread.
+// Typed arrays given by a program to a native module (matrices, vectors of
+// "qjsfx/math3d" and "qjsfx/graphics", the vertices of g.triangles): their
+// elements read and written in place, never copied. JS thread.
 #pragma once
 
 #include "jsbind.h"
+
+/**
+ * The elements of 'value' when it is a typed array of the kind 'type'
+ * (JS_TYPED_ARRAY_FLOAT32...): their first one in *data, their count in
+ * *count; else false (no exception pending). They stay valid while 'value'
+ * does.
+ */
+bool             typedArrayOf(const js::Value *value, JSTypedArrayEnum type, void **data, size_t *count);
 
 /**
  * The floats of 'value' when it is a Float32Array of 'count' floats or more,

@@ -53,10 +53,11 @@ private:
 
 // The TCP links: one host at a time, a new host replaces the previous one.
 struct Connections {
-    agent::Agent      *agent = nullptr;    // borrowed: the agent the links are attached to
-    sockets::Socket    listener;           // listening socket of the accept thread
-    sys::Mutex         mutex;              // protects current
-    TcpLink           *current = nullptr;  // connected host, owned by its reader thread; nullptr: none
+    agent::Agent      *agent = nullptr;       // borrowed: the agent the links are attached to
+    sockets::Socket    listener;              // listening socket of the accept thread
+    sys::Signal        signal;                // lock of the fields below; wakes the accept thread when a reader ends
+    TcpLink           *current = nullptr;     // connected host, owned by its reader thread; nullptr: none
+    bool               readerRunning = false; // a reader thread runs (until its link is freed)
 };
 
 Connections connections;                  // the links of this process
@@ -69,7 +70,7 @@ Connections connections;                  // the links of this process
 void endLink(TcpLink *link, const char *reason) {
     // detach the link from the agent only if it is still the current one (a
     // replaced link was already swapped out by attach(newLink))
-    connections.mutex.lock();
+    connections.signal.lock();
     bool stillCurrent = connections.current == link;
     if (stillCurrent) {
         connections.agent->attach(nullptr);
@@ -78,11 +79,23 @@ void endLink(TcpLink *link, const char *reason) {
         fflush(stdout);
     }
 
-    connections.mutex.unlock();
+    connections.signal.unlock();
 
     // nobody else uses the link now: close and delete it
     sockets::closeSocket(link->socket());
     delete link;
+}
+
+/**
+ * The reader thread has ended (or could not start): the accept thread, which
+ * may wait for it, can attach the next host (qjsx 2026-12-08: one reader
+ * thread at a time, the agent's receive() is for one thread only).
+ */
+void readerEnded() {
+    connections.signal.lock();
+    connections.readerRunning = false;
+    connections.signal.notify();
+    connections.signal.unlock();
 }
 
 /**
@@ -105,9 +118,11 @@ void readerThread(void *argument) {
         }
     }
 
-    // the buffer freed; then detach, close and delete the link
+    // the buffer freed; then detach, close and delete the link; last, tell
+    // the accept thread that no reader runs any more
     memory::release(buffer);
     endLink(link, "the qjsfx tool disconnected");
+    readerEnded();
 }
 
 /**
@@ -124,17 +139,31 @@ void acceptThread(void *) {
             break;
         }
 
-        // under the mutex, the new link replaces the current one
+        // under the lock, the previous host is replaced: detached from the
+        // agent at once (what it still sends is answered to nobody), its
+        // socket shut down so that its reader thread ends and frees it
         TcpLink *link = new TcpLink(socket);
-        connections.mutex.lock();
-        if (connections.current != nullptr) {
-            // the previous host is replaced: its reader thread ends and frees it
-            sockets::shutdownSocket(connections.current->socket());
+        connections.signal.lock();
+        TcpLink *previous = connections.current;
+        if (previous != nullptr) {
+            connections.current = nullptr;
+            connections.agent->attach(nullptr);
+            sockets::shutdownSocket(previous->socket());
         }
 
+        // wait until no reader thread runs: the previous one may be inside the
+        // agent's receive(), which is for one thread only; once it has ended,
+        // everything the previous host sent has been handled before the new
+        // host is attached
+        while (connections.readerRunning) {
+            connections.signal.wait(-1);
+        }
+
+        // the new link is attached
         connections.current = link;
         connections.agent->attach(link);
-        connections.mutex.unlock();
+        connections.readerRunning = true;
+        connections.signal.unlock();
 
         // start the reader thread of the new link, which owns it from then on;
         // if it cannot start, nothing would ever read the link: end it now
@@ -142,6 +171,7 @@ void acceptThread(void *) {
         fflush(stdout);
         if (!sys::startThread(&readerThread, link, sys::defaultThreadOptions("agent-reader"))) {
             endLink(link, "the qjsfx tool was dropped: cannot start a reader thread");
+            readerEnded();
         }
     }
 }

@@ -12,6 +12,13 @@
  * A voice plays to its end even when the program drops it; every voice stops
  * when the program ends.
  *
+ * Sounds in time (a sequencer, a drum machine): {@link time} is the clock of
+ * the mix, and `play({ at })` starts a sound at a time of that clock. The mix
+ * goes by blocks of about 10 ms, and a sound starts at the block nearest its
+ * time: within half a block. Plan the plays a little ahead (100 ms, say),
+ * each at its exact time, rather than playing them when the frame comes:
+ * a frame comes up to 17 ms late or early, a block much less.
+ *
  * @example
  * import { newSound } from "qjsfx/audio";
  * import boomFile from "./boom.wav" with { type: "bytes" };
@@ -68,6 +75,14 @@ declare module "qjsfx/audio" {
          * Plays again from the start for ever (default false).
          */
         loop?: boolean;
+
+        /**
+         * When it starts, seconds of {@link time}'s clock (default: at
+         * once). A time past, or too close to come in the next block,
+         * starts it at once. Until it starts, the voice plays already for
+         * `isPlaying()`, and `stop()` cancels it.
+         */
+        at?: number;
     }
 
     /**
@@ -151,4 +166,22 @@ declare module "qjsfx/audio" {
      * @throws RangeError below 0.
      */
     function setVolume(volume: number): void;
+
+    /**
+     * The clock of the mix: seconds of sound mixed since the sound device
+     * opened (0 without one). It goes by blocks (about 10 ms) and does not
+     * stop between runs; what is heard comes later, by the device's
+     * latency. The times of `play({ at })` are on it.
+     *
+     * @example
+     * // a beat every half second, planned 100 ms ahead
+     * let next = time() + 0.1;
+     * export function update() {
+     *     while (next < time() + 0.1) {
+     *         tick.play({ at: next });
+     *         next += 0.5;
+     *     }
+     * }
+     */
+    function time(): number;
 }

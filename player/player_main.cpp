@@ -46,6 +46,7 @@
 #include "renderer.h"
 #include "system.h"
 #include "terminal_output.h"
+#include "window_icon.h"
 
 // The trailer at the end of the executable.
 static const char TRAILER_MAGIC[8] = { 'Q', 'J', 'S', 'F', 'X', 'P', 'K', 'G' };
@@ -199,6 +200,10 @@ int main(int argc, char **argv) {
 
     SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | (windowSettings.resizable ? SDL_WINDOW_RESIZABLE : 0);
     SDL_Window *window = SDL_CreateWindow(windowSettings.title, windowSettings.width, windowSettings.height, flags);
+    if (window != nullptr) {
+        setDefaultWindowIcon(window);
+    }
+
     Gpu gpu = {};
     Renderer renderer = {};
     bool started = window != nullptr && startGpu(window, &gpu);
@@ -223,6 +228,7 @@ int main(int argc, char **argv) {
     // the JS thread: the program, process.argv = [executable, arguments...]
     Game game = {};
     game.exchange = &exchange;
+    game.device = gpu.device;
     PlayerRun run;
     run.game = &game;
     run.reader = &reader;
@@ -244,7 +250,7 @@ int main(int argc, char **argv) {
 
     // everything released
     freeRetired(&exchange, 0, true);
-    if (renderer.pipeline != nullptr) {
+    if (isRendererStarted(&renderer)) {
         stopRenderer(&renderer);
     }
 

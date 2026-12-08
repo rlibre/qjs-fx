@@ -12,7 +12,9 @@
 //
 //   [ the player ][ the package ][ "QJSFXPKG" | package size, 8 bytes LE ]
 //
-// The executable is written to <project>/build/<name>[.exe].
+// The executable is written to <project>/build/<name>[.exe]. Its package
+// has no debug information nor sources, and is not written apart
+// (qjsfx:build buildForExecutable).
 import * as fs from "sys/fs";
 import { join, dirname } from "stdlib/path";
 
@@ -37,18 +39,17 @@ export function playerFile() {
 }
 
 /**
- * Writes the executable of the project 'project' (loadProject) from its
- * package 'packageFile'. Returns { file, size }.
+ * Writes the executable of the project 'project' (loadProject) from the
+ * bytes of its package 'packageBytes'. Returns { file, size }.
  */
-export function makeExecutable(project, packageFile) {
-    // the player and the package
+export function makeExecutable(project, packageBytes) {
+    // the player
     const player = playerFile();
     if (!fs.existsSync(player)) {
         throw new Error(`no player next to the tool (${player})`);
     }
 
     const playerBytes = fs.readFileSync(player);
-    const packageBytes = fs.readFileSync(packageFile);
 
     // the trailer: the magic, then the size of the package (64 bits, little
     // endian)

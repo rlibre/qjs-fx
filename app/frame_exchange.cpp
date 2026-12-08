@@ -12,6 +12,7 @@
 
 #include "memory.h"
 #include "renderer.h"
+#include "shader.h"
 
 /**
  * The window of a program that says nothing of it (as qjsfx build's defaults).
@@ -167,10 +168,11 @@ void handOverFrame(FrameExchange *exchange) {
 }
 
 /**
- * Adds an image or a model to the retired ones, with the frame being built:
- * that frame may still draw it.
+ * Adds an image, a model or a shader ('item': its frame number set here) to
+ * the retired ones, with the frame being built: that frame may still draw
+ * with it.
  */
-static void retire(FrameExchange *exchange, Image *image, Model *model) {
+static void retire(FrameExchange *exchange, RetiredItem item) {
     exchange->signal.lock();
 
     // room in the list
@@ -180,7 +182,8 @@ static void retire(FrameExchange *exchange, Image *image, Model *model) {
         exchange->retired = (RetiredItem *)memory::reallocate(exchange->retired, size);
     }
 
-    exchange->retired[exchange->retiredCount] = RetiredItem{ image, model, exchange->nextNumber };
+    item.frameNumber = exchange->nextNumber;
+    exchange->retired[exchange->retiredCount] = item;
     exchange->retiredCount++;
     exchange->signal.unlock();
 }
@@ -233,14 +236,21 @@ void storeClipboardText(FrameExchange *exchange, const char *text) {
  * Retires an image.
  */
 void retireImage(FrameExchange *exchange, Image *image) {
-    retire(exchange, image, nullptr);
+    retire(exchange, RetiredItem{ image, nullptr, nullptr, 0 });
 }
 
 /**
  * Retires a model.
  */
 void retireModel(FrameExchange *exchange, Model *model) {
-    retire(exchange, nullptr, model);
+    retire(exchange, RetiredItem{ nullptr, model, nullptr, 0 });
+}
+
+/**
+ * Retires a shader.
+ */
+void retireShader(FrameExchange *exchange, Shader *shader) {
+    retire(exchange, RetiredItem{ nullptr, nullptr, shader, 0 });
 }
 
 /**
@@ -380,9 +390,11 @@ void freeRetired(FrameExchange *exchange, uint64_t drawnNumber, bool all) {
         if (entry.image != nullptr) {
             releaseImageTexture(&entry.image->gpu);
             freeImage(entry.image);
-        } else {
+        } else if (entry.model != nullptr) {
             releaseModelBuffers(&entry.model->gpu);
             freeModel(entry.model);
+        } else {
+            freeShader(entry.shader);
         }
     }
 

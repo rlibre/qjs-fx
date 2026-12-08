@@ -81,11 +81,16 @@ workspace "qjsfx"
         symbols "On"
         optimize "Off"
 
+    -- Release: each function and each datum in its own section, so that the
+    -- link leaves out those nothing calls (--gc-sections; with the Rust
+    -- objects of wgpu-native, already one section a function). Measured on
+    -- the player (user, 2026-12-08: a smaller executable).
     filter "configurations:Release"
         defines { "NDEBUG" }
         symbols "Off"
         optimize "Speed"
-        linkoptions { "-s" }
+        buildoptions { "-ffunction-sections", "-fdata-sections" }
+        linkoptions { "-s", "-Wl,--gc-sections" }
 
     filter {}
 
@@ -166,6 +171,17 @@ local function runtimeSources()
     }
 end
 
+-- The icon of an executable file on Windows (app/resources/qjsfx.rc, its
+-- qjsfx.ico made by tools/make-icon.ps1), compiled by windres: the icon the
+-- Explorer shows. A game made by `qjsfx build --executable` is a copy of the
+-- player: it has it too.
+local function executableIcon()
+    filter "system:windows"
+        files { "app/resources/qjsfx.rc" }
+        resincludedirs { "app/resources" }
+    filter {}
+end
+
 -- FreeType, without its CMake: one file per module (it includes the rest),
 -- as its docs/INSTALL.ANY says; the modules of graphics/qjsfx_ftmodule.h,
 -- chosen in place of FreeType's own list. ftgzip: the sfnt module reads WOFF
@@ -244,6 +260,7 @@ project "qjsfx"
         "common/runtime/modules/globals.d.ts",
     }
     links { "qjsfx-engine" }
+    executableIcon()
 
     filter "files:tool/js/*.js"
         buildmessage "embedding %{file.name}"
@@ -329,6 +346,7 @@ project "qjsfx-run"
         "app/*.cpp",
     }
     links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
+    executableIcon()
 
     -- SDL3_mixer calls SDL: before SDL's import library (see linkDlls)
     dependson { "qjsfx-mixer" }
@@ -364,6 +382,7 @@ project "qjsfx-player"
     removefiles { "app/main.cpp", "app/game_runner.*", "app/agent_link.*" }
     links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
     dependson { "qjsfx-mixer" }
+    executableIcon()
 
     -- the static libraries as link options, in the order they need each
     -- other (see linkDlls): SDL3_mixer calls SDL3; then the system

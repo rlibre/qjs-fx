@@ -108,7 +108,7 @@ The `window` and `desktop` sections are copied into the manifest of the package,
 
 ## Importing files
 
-A program imports the files it needs (images, fonts, sounds, data, 3D models) like modules, with an import attribute. The build copies each imported file into the package; a file that no module imports never goes into it.
+A program imports the files it needs (images, fonts, sounds, data, 3D models, shaders) like modules, with an import attribute. The build copies each imported file into the package; a file that no module imports never goes into it.
 
 ### As bytes
 
@@ -123,13 +123,22 @@ The default export is a `Uint8Array` over the bytes of the file, as it lies in t
 - `newImage()` of `qjsfx/graphics` for a PNG file;
 - `newFont()` of `qjsfx/graphics` for a TTF or OTF file;
 - `newSound()` of `qjsfx/audio` for a WAV, OGG, MP3 or FLAC file;
-- or read it yourself, for example a text file:
+- or read it yourself.
+
+### As text
 
 ```js
-import levelsFile from "./levels.txt" with { type: "bytes" };
+import { newShader } from "qjsfx/graphics";
+import waterCode from "./shaders/water.wgsl" with { type: "text" };
 
-const levels = new TextDecoder().decode(levelsFile).split("\n");
+let water;
+
+export function load() {
+    water = newShader(waterCode);
+}
 ```
+
+The default export is a string: the text of the file, read as UTF-8. The file goes into the package as it is. Any text file can be imported this way (levels, dialogues, data), but it is meant first for the WGSL of shaders (see [Shaders](graphics.md#shaders)).
 
 ### As a 3D model
 
@@ -148,19 +157,19 @@ A glTF 2.0 file (`.gltf`, with its `.bin` files next to it, or `.glb`) is conver
 
 ### Rules
 
-- `type` is the only import attribute, and its value is `"bytes"` or `"model"`; anything else fails the build.
+- `type` is the only import attribute, and its value is `"bytes"`, `"model"` or `"text"`; anything else fails the build.
 - The path is relative to the importing module (`"./..."` or `"../..."`) and the file must be inside the project.
 - A module cannot import the same file two ways, and a module of the program cannot also be imported as bytes.
 - `import()` (dynamic import) is refused: every module and file of a program must be known when it is built.
 
 ### Typings of imported files
 
-The typings declare the default export of the common extensions: `*.bin`, `*.png`, `*.ttf`, `*.otf`, `*.wav`, `*.ogg`, `*.mp3`, `*.flac` as bytes, `*.gltf` and `*.glb` as models. Any other file can be imported as bytes too; for VS Code to know its type, declare its extension the same way in a `.d.ts` file of the project:
+The typings declare the default export of the common extensions: `*.bin`, `*.png`, `*.ttf`, `*.otf`, `*.wav`, `*.ogg`, `*.mp3`, `*.flac` as bytes, `*.gltf` and `*.glb` as models, `*.wgsl` as text. Any other file can be imported too; for VS Code to know its type, declare its extension the same way in a `.d.ts` file of the project:
 
 ```ts
 declare module "*.txt" {
-    const bytes: Uint8Array;
-    export default bytes;
+    const text: string;
+    export default text;
 }
 ```
 

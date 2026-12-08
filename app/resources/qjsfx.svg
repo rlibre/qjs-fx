@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- The default icon of qjsfx: a "q" and a spark on a round square, in the
+       blues of the themes of stdlib/ui. tools/make-icon.ps1 draws the same
+       shapes into app/resources/qjsfx.ico and app/default_icon_png.cpp. -->
+  <defs>
+    <linearGradient id="fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5483B3"/>
+      <stop offset="1" stop-color="#052659"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#fill)"/>
+  <rect x="8" y="8" width="240" height="240" rx="50" fill="none" stroke="#C1E8FF" stroke-opacity="0.18" stroke-width="4"/>
+  <circle cx="116" cy="116" r="54" fill="none" stroke="#C1E8FF" stroke-width="30"/>
+  <rect x="155" y="70" width="30" height="140" rx="15" fill="#C1E8FF"/>
+  <path d="M200 44 l8 18 l18 8 l-18 8 l-8 18 l-8 -18 l-18 -8 l18 -8 z" fill="#ffffff"/>
+</svg>

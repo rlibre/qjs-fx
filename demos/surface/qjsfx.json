@@ -1,0 +1,4 @@
+{
+    "name": "surface",
+    "window": { "title": "Surface", "width": 1280, "height": 760, "resizable": true, "msaa": 4 }
+}

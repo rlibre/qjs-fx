@@ -6,7 +6,8 @@
  */
 
 // The drawing state of immediate mode, as LÖVE keeps it: the current color,
-// the current transform (with a stack: push / pop), the current font; and
+// the current transform, blend mode and shader (with a stack: push / pop),
+// the current font; and
 // the primitives, which apply them and write triangles into the frame being
 // built. Everything a program draws goes through here (JS thread).
 #pragma once
@@ -27,15 +28,18 @@ struct Transform {
     float              f;
 };
 
-// Transforms push() can stack.
+// Transforms (with their blend modes) push() can stack.
 static const int TRANSFORM_STACK = 32;
 
 // The drawing state.
 struct Painter {
     Frame             *frame;          // the frame being built; borrowed
     uint32_t           color;          // RGBA8 premultiplied
+    float              tint[4];        // the same color, straight, 0..1 (drawTriangles multiplies by it)
     Transform          transform;      // applied to every point drawn
     Transform          stack[TRANSFORM_STACK]; // saved by push()
+    BlendMode          blendStack[TRANSFORM_STACK]; // the blend modes saved with them (the current one is the frame's)
+    ShaderUse          shaderStack[TRANSFORM_STACK]; // the shaders saved with them (the current one is the frame's)
     int                depth;          // transforms in 'stack'
     Font              *font;           // borrowed; nullptr: no text
     Gradient          *gradient;       // borrowed; the shapes are painted with it; nullptr: with the color
@@ -62,14 +66,28 @@ void             setColor(Painter *painter, float red, float green, float blue, 
 void             setGradient(Painter *painter, Gradient *gradient);
 
 /**
- * Saves the transform. False when the stack is full.
+ * Mixes what follows with what is under it in 'mode' (until the next call, a
+ * pop() or the next frame).
  */
-bool             pushTransform(Painter *painter);
+void             setBlend(Painter *painter, BlendMode mode);
 
 /**
- * Restores the last transform saved. False when the stack is empty.
+ * Draws what follows with 'use' (its shader nullptr: the renderer's own),
+ * until the next call, a pop() or the next frame.
  */
-bool             popTransform(Painter *painter);
+void             setShader(Painter *painter, ShaderUse use);
+
+/**
+ * Saves the transform, the blend mode and the shader. False when the stack
+ * is full.
+ */
+bool             pushState(Painter *painter);
+
+/**
+ * Restores the last transform, blend mode and shader saved. False when the
+ * stack is empty.
+ */
+bool             popState(Painter *painter);
 
 /**
  * Moves what follows by (x, y).
@@ -115,6 +133,26 @@ void             drawArc(Painter *painter, float x, float y, float radius, float
  * scaled by 'factor', tinted by the color.
  */
 void             drawImage(Painter *painter, Image *image, float x, float y, float angle, float factor);
+
+// The triangles of drawTriangles (g.triangles): their vertices, and how
+// they make triangles.
+struct TriangleMesh {
+    const float       *positions;      // x, y of each vertex
+    const float       *colors;         // r, g, b, a of each vertex, straight, 0..1; nullptr: the current color
+    int                vertexCount;
+    const uint16_t    *shortIndices;   // 3 vertices a triangle; or longIndices; or none
+    const uint32_t    *longIndices;
+    int                indexCount;     // of the indices (0 without): a multiple of 3
+};
+
+/**
+ * The triangles of 'mesh' through the current transform, each vertex of
+ * its color times the current one (or of the current one), not smoothed at
+ * their edges (but by msaa). Made of the vertices its indices name, three a
+ * triangle, or without indices of the vertices three by three. The caller
+ * checked the counts and that every index names a vertex.
+ */
+void             drawTriangles(Painter *painter, const TriangleMesh *mesh);
 
 /**
  * UTF-8 'text' in the current font from (x, y), the top of the line. Nothing

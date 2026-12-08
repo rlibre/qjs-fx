@@ -37,9 +37,21 @@ void initFrame(Frame *frame) {
 }
 
 /**
+ * Frees the copies of pixels the uploads own (addUploadCopy).
+ */
+static void releaseUploadCopies(Frame *frame) {
+    for (int i = 0; i < frame->uploadCount; i++) {
+        memory::release(frame->uploads[i].copy);
+        frame->uploads[i].copy = nullptr;
+    }
+}
+
+/**
  * Frees the arrays.
  */
 void freeFrame(Frame *frame) {
+    releaseUploadCopies(frame);
+    memory::release(frame->shaderParams);
     memory::release(frame->vertices);
     memory::release(frame->indices);
     memory::release(frame->batches);
@@ -55,9 +67,13 @@ void beginFrame(Frame *frame, int width, int height) {
     frame->vertexCount = 0;
     frame->indexCount = 0;
     frame->batchCount = 0;
+    releaseUploadCopies(frame);
     frame->uploadCount = 0;
     frame->modelCount = 0;
     frame->clip.on = false;
+    frame->blend = BlendMode::Alpha;
+    frame->shader = ShaderUse{ nullptr, -1, {} };
+    frame->paramsCount = 0;
     frame->clearRed = 0.0f;
     frame->clearGreen = 0.0f;
     frame->clearBlue = 0.0f;
@@ -101,8 +117,26 @@ static bool sameClip(const ClipRect *a, const ClipRect *b) {
 }
 
 /**
- * Room for triangles of one image; a new batch when the image or the clip
- * changes.
+ * True when two uses of shaders draw alike (the same shader, block of
+ * params and images).
+ */
+static bool sameShaderUse(const ShaderUse *a, const ShaderUse *b) {
+    if (a->shader != b->shader || a->params != b->params) {
+        return false;
+    }
+
+    for (int i = 0; i < SHADER_IMAGE_SLOTS; i++) {
+        if (a->images[i] != b->images[i]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Room for triangles of one image; a new batch when the image, the clip,
+ * the blend mode or the shader changes.
  */
 uint32_t addTriangles(Frame *frame, Image *image, uint32_t vertexCount, uint32_t indexCount, Vertex2D **vertices,
                       uint32_t **indices) {
@@ -110,7 +144,8 @@ uint32_t addTriangles(Frame *frame, Image *image, uint32_t vertexCount, uint32_t
 
     // the same image and clip as the last run continue it; else a new run
     const Batch2D *last = frame->batchCount > 0 ? &frame->batches[frame->batchCount - 1] : nullptr;
-    bool continuesBatch = last != nullptr && last->image == image && sameClip(&last->clip, &frame->clip);
+    bool continuesBatch = last != nullptr && last->image == image && sameClip(&last->clip, &frame->clip)
+                          && last->blend == frame->blend && sameShaderUse(&last->shader, &frame->shader);
     if (!continuesBatch) {
         if (frame->batchCount == frame->batchRoom) {
             frame->batchRoom *= 2;
@@ -120,6 +155,8 @@ uint32_t addTriangles(Frame *frame, Image *image, uint32_t vertexCount, uint32_t
         Batch2D *batch = &frame->batches[frame->batchCount];
         batch->image = image;
         batch->clip = frame->clip;
+        batch->blend = frame->blend;
+        batch->shader = frame->shader;
         batch->firstIndex = frame->indexCount;
         batch->indexCount = 0;
         frame->batchCount++;
@@ -140,6 +177,14 @@ uint32_t addTriangles(Frame *frame, Image *image, uint32_t vertexCount, uint32_t
  * Notes a changed rectangle of an image.
  */
 void addUpload(Frame *frame, Image *image, int x, int y, int width, int height) {
+    addUploadCopy(frame, image, x, y, width, height, nullptr);
+}
+
+/**
+ * Notes a changed rectangle of an image and the pixels it takes (owned from
+ * now; nullptr: read in place).
+ */
+void addUploadCopy(Frame *frame, Image *image, int x, int y, int width, int height, uint32_t *copy) {
     if (frame->uploadCount == frame->uploadRoom) {
         frame->uploadRoom *= 2;
         frame->uploads = (ImageUpload *)memory::reallocate(frame->uploads,
@@ -152,6 +197,7 @@ void addUpload(Frame *frame, Image *image, int x, int y, int width, int height) 
     upload->y = y;
     upload->width = width;
     upload->height = height;
+    upload->copy = copy;
     frame->uploadCount++;
 }
 
@@ -160,6 +206,41 @@ void addUpload(Frame *frame, Image *image, int x, int y, int width, int height) 
  */
 void setFrameClip(Frame *frame, ClipRect clip) {
     frame->clip = clip;
+}
+
+/**
+ * The blend mode of what follows.
+ */
+void setFrameBlend(Frame *frame, BlendMode mode) {
+    frame->blend = mode;
+}
+
+/**
+ * A block of params, the rest of it 0.
+ */
+int addShaderParams(Frame *frame, const float *params, int count) {
+    if (frame->paramsCount == frame->paramsRoom) {
+        frame->paramsRoom = frame->paramsRoom == 0 ? 8 : frame->paramsRoom * 2;
+        size_t bytes = (size_t)frame->paramsRoom * SHADER_PARAMS_SIZE * sizeof(float);
+        frame->shaderParams = (float *)memory::reallocate(frame->shaderParams, bytes);
+    }
+
+    float *block = frame->shaderParams + (size_t)frame->paramsCount * SHADER_PARAMS_SIZE;
+    int copied = count < SHADER_PARAMS_SIZE ? count : SHADER_PARAMS_SIZE;
+    memset(block, 0, SHADER_PARAMS_SIZE * sizeof(float));
+    if (copied > 0) {
+        memcpy(block, params, (size_t)copied * sizeof(float));
+    }
+
+    frame->paramsCount++;
+    return frame->paramsCount - 1;
+}
+
+/**
+ * The shader of what follows.
+ */
+void setFrameShader(Frame *frame, ShaderUse use) {
+    frame->shader = use;
 }
 
 /**

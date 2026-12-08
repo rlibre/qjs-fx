@@ -107,8 +107,10 @@ declare module "stdlib/ui" {
         accent?: Color;
         /** The rail of a slider or a switch, a list's scroll bar, a field's placeholder. */
         track?: Color;
-        /** The knob of a slider or a switch. */
-        knob?: Color;
+        /** The knob of a slider or a switch (the web's "thumb"). */
+        thumb?: Color;
+        /** The mark of a Knob, that points at its value. */
+        mark?: Color;
         /** Between the children of a box, pixels. */
         gap?: number;
         /** A gauge's fill in a zone next to its optimum one. */
@@ -163,7 +165,7 @@ declare module "stdlib/ui" {
      * A theme: the styles of each kind of component, by its class name
      * ("Component" for all, "Box", "VBox", "HBox", "Page", "Label",
      * "Button", "Checkbox", "Switch", "Slider", "List", "TextField",
-     * "ImageView", "Gauge"...); a component takes those of its kinds, the most general
+     * "ImageView", "Gauge", "Knob"...); a component takes those of its kinds, the most general
      * first. The entry "Ui" (its base) is the ROOT every page and layer
      * inherits from: the default text color (and font, unless Ui's option
      * gives one); its background is the window's, read by `ui.background`.
@@ -550,6 +552,38 @@ declare module "stdlib/ui" {
         readonly low: number;
         readonly high: number;
         readonly optimum: number;
+    }
+
+    /**
+     * A value turned as a knob of an audio device: an arc of 270 degrees
+     * open at the bottom (the dial of Gauge), filled clockwise up to the
+     * value, a round body in its middle with a mark pointing at the value;
+     * the value's text under it when `format` is given. A vertical drag
+     * turns it (up: more; the whole range over 200 pixels, ten times
+     * slower with Shift held), a notch of the wheel or an arrow by a step
+     * (a hundredth of the range without step), Page Up / Page Down by ten,
+     * Home and End to the ends; a double click gives back `defaultValue`.
+     * Style: track, accent, mark (the mark), background and borderColor (the
+     * body), thickness (the arc's band: default a twelfth of its size),
+     * textColor and font (its text). Default size: 48 x 48 (`size`).
+     */
+    class Knob extends Component {
+        constructor(options?: ComponentOptions & {
+            min?: number; max?: number; step?: number; value?: number;
+            /** What a double click gives back; default: `value`. */
+            defaultValue?: number;
+            /** The side of its dial, pixels (default 48). */
+            size?: number;
+            /** The text written under it (none: no text). */
+            format?: (value: number) => string;
+            onChange?: (value: number, knob: Knob) => void;
+        });
+        min: number;
+        max: number;
+        step: number;
+        /** Within min..max, on a step; set: onChange is not called. */
+        value: number;
+        defaultValue: number;
     }
 
     /**

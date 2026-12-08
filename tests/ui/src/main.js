@@ -21,7 +21,7 @@ import { newFont, newLinearGradient, newRadialGradient, newConicGradient } from 
 import { setCursor } from "qjsfx/input";
 import {
     Ui, defaultTheme, darkTheme, lightTheme, Component, Page, VBox, HBox, Label, Button, Checkbox, Switch, Slider, List, TextField,
-    Dropdown, Tabs, ScrollView, Grid, Canvas, Gauge,
+    Dropdown, Tabs, ScrollView, Grid, Canvas, Gauge, Knob,
 } from "stdlib/ui";
 import { Tests } from "test/assert";
 import fontFile from "./fonts/OpenSans-Regular.ttf" with { type: "bytes" };
@@ -523,6 +523,64 @@ function testMouse(g) {
     t.equal("canvas: press in its coordinates", pressedAt, [10, 20]);
     ui.draw(g);
     t.equal("canvas: drawn at its size", drawnSize, [100, 80]);
+}
+
+// ### Knob ######################################################################
+
+function testKnob(g) {
+    const values = [];
+    const knob = new Knob({ min: 0, max: 100, step: 1, value: 50, format: value => `${value} %`,
+                            onChange: value => { values.push(value); } });
+    const plain = new Knob();
+    const ui = newUi(g, new Page({ align: "start", children: [knob, plain] }));
+
+    // its size: the dial, its text under it (none without a format)
+    t.equal("knob: default size", [plain.bounds.width, plain.bounds.height], [48, 48]);
+    t.equal("knob: text under the dial", knob.bounds.height, 48 + 4 + font.lineHeight);
+    t.equal("knob: its text", knob.valueText(), "50 %");
+    t.equal("knob: default value: the value given", knob.defaultValue, 50);
+
+    // a vertical drag: up 40 px of 200 for the range: +20; down from the
+    // start: -20; released
+    const at = center(knob);
+    ui.mousepressed(at.x, at.y, LEFT);
+    ui.mousemoved(at.x, at.y - 40);
+    t.equal("knob: dragged up", knob.value, 70);
+    ui.mousemoved(at.x + 30, at.y + 40);
+    t.equal("knob: dragged down (across does nothing)", knob.value, 30);
+    ui.mousereleased(at.x, at.y + 40, LEFT);
+    t.check("knob: focused by the press", ui.focused === knob);
+
+    // the wheel over it, the keys
+    ui.mousemoved(at.x, at.y);
+    t.equal("knob: the wheel is its own", ui.wheelmoved(0, 1), true);
+    t.equal("knob: a notch up, a step", knob.value, 31);
+    ui.keypressed("up");
+    ui.keypressed("pagedown");
+    t.equal("knob: up a step, page down ten", knob.value, 22);
+    ui.keypressed("home");
+    t.equal("knob: home", knob.value, 0);
+    ui.keypressed("end");
+    t.equal("knob: end", knob.value, 100);
+
+    // a double click (away from the last press): its default value
+    clickAt(ui, at.x + 10, at.y);
+    clickAt(ui, at.x + 10, at.y);
+    t.equal("knob: double click, default value", knob.value, 50);
+    t.equal("knob: onChange", values, [70, 30, 31, 32, 22, 0, 100, 50]);
+
+    // set by the program: fitted, onChange not called
+    knob.value = 150;
+    t.equal("knob: value set, within max", knob.value, 100);
+    knob.value = 12.4;
+    t.equal("knob: value set, on a step", knob.value, 12);
+    t.equal("knob: no onChange when set", values.length, 8);
+
+    // disabled: the mouse not used
+    knob.enabled = false;
+    t.equal("knob: disabled, press not used", ui.mousepressed(at.x, at.y, LEFT), false);
+    ui.mousereleased(at.x, at.y, LEFT);
+    ui.draw(g);
 }
 
 // ### The focus #################################################################
@@ -1038,6 +1096,7 @@ export function draw(g) {
     testCursor(g);
     testOverflow(g);
     testGauge(g);
+    testKnob(g);
     testGradients(g);
     testPixelRatio(g);
     testMouse(g);

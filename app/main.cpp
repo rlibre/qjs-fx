@@ -52,6 +52,7 @@
 #include "math3d_module.h"
 #include "memory.h"
 #include "modules.h"
+#include "package_manifest.h"
 #include "permissions.h"
 #include "protocol.h"
 #include "ram_storage.h"
@@ -59,12 +60,17 @@
 #include "renderer.h"
 #include "system.h"
 #include "version.h"
+#include "window_icon.h"
 
 // The frame written by --capture without --capture-at.
 static const uint64_t DEFAULT_CAPTURED_FRAME = 60;
 
 // Stack of the JS thread: QuickJS recurses on the native stack.
 static const size_t JS_STACK_SIZE = 8 * 1024 * 1024;
+
+// The window while no program has asked for its own (waiting for the tool).
+static const int DEFAULT_WINDOW_WIDTH = 1280;
+static const int DEFAULT_WINDOW_HEIGHT = 720;
 
 // The command line.
 struct Options {
@@ -220,6 +226,29 @@ static void runJsThread(void *argument) {
     finishExchange(thread->game->exchange, exitCode);
 }
 
+/**
+ * The window of qjsfx-run. With a package on the command line: hidden, at
+ * the size and with the title it asks for, shown once its program set it up
+ * (user, 2026-12-08: a window first shown at 1280 x 720, then resized, was
+ * ugly). Without one (waiting for the tool), or a package that does not
+ * read: shown at once, at the default size. nullptr when SDL cannot make it.
+ */
+static SDL_Window *createWindow(const StartPackage *start) {
+    // the window the package asks for, if there is a package that reads
+    package::Reader reader;
+    bool hasPackage = start->data != nullptr && reader.open(start->data, start->size);
+    if (hasPackage) {
+        char buildId[64];
+        WindowSettings settings;
+        readManifest(&reader, buildId, sizeof(buildId), &settings);
+        SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+        return SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
+    }
+
+    // else the default one, shown
+    return SDL_CreateWindow("qjsfx", DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
+}
+
 int main(int argc, char **argv) {
     // the command line
     Options options;
@@ -271,7 +300,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("qjsfx", 1280, 720, SDL_WINDOW_RESIZABLE);
+    SDL_Window *window = createWindow(&start);
+    if (window != nullptr) {
+        setDefaultWindowIcon(window);
+    }
+
     Gpu gpu = {};
     Renderer renderer = {};
     bool started = window != nullptr && startGpu(window, &gpu);
@@ -307,6 +340,7 @@ int main(int argc, char **argv) {
 
     Game game = {};
     game.exchange = &exchange;
+    game.device = gpu.device;
     RunGrants grants = { options.grants, options.grantCount, options.rootFolder };
     runner.attach(&device, &debugger, &ram, &game, start, grants);
     if (options.exitWhenDone) {
@@ -338,7 +372,7 @@ int main(int argc, char **argv) {
     rt::setOutputSink(nullptr, nullptr);
     freeRetired(&exchange, 0, true);
 
-    if (renderer.pipeline != nullptr) {
+    if (isRendererStarted(&renderer)) {
         stopRenderer(&renderer);
     }
 

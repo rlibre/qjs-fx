@@ -16,6 +16,7 @@
 #include "bmp.h"
 #include "memory.h"
 #include "renderer3d.h"
+#include "shader.h"
 
 // The frames the GPU may hold between their drawing and their showing: 1,
 // the least latency (user, 2026-12-07: with wgpu's default of 2, a list's
@@ -23,166 +24,6 @@
 // CPU and the GPU then no longer work on two frames at once.
 static const uint32_t MAX_FRAME_LATENCY = 1;
 
-// The only shader: positions in pixels turned into clip space by two uniforms
-// (scale and offset), the texture sample multiplied by the vertex color (both
-// premultiplied), then by how much of the pixel the shape covers (user,
-// 2026-12-07: smooth edges without MSAA's steps). A shape's vertices carry
-// where they are in its own frame (frame.h, Vertex2D); the size of a pixel in
-// those units comes from the derivatives, so a transform (scale, rotation)
-// changes nothing. A box: the overlap of the pixel with it along each of its
-// axes (a 1-pixel box filter: exact for a line thinner than a pixel too);
-// with rounded corners, its signed distance to the edge. A disc: its
-// distance to the edge.
-static const char *const SHADER = R"(
-struct Uniforms {
-    scale: vec2f,
-    offset: vec2f,
-};
-
-@group(0) @binding(0) var<uniform> uniforms: Uniforms;
-@group(1) @binding(0) var colorTexture: texture_2d<f32>;
-@group(1) @binding(1) var colorSampler: sampler;
-
-const SHAPE_BOX: f32 = 1.0;
-const SHAPE_DISC: f32 = 2.0;
-const SHAPE_ARC: f32 = 3.0;
-const SHAPE_GLYPH_SDF: f32 = 4.0;
-const SDF_SPREAD: f32 = 8.0;
-const PI: f32 = 3.14159265;
-const GRADIENT_LINEAR: f32 = 1.0;
-const GRADIENT_RADIAL: f32 = 2.0;
-const GRADIENT_CONIC: f32 = 3.0;
-const RAMP_WIDTH: f32 = 256.0;
-
-struct VertexOut {
-    @builtin(position) position: vec4f,
-    @location(0) uv: vec2f,
-    @location(1) color: vec4f,
-    @location(2) shape: vec4f,
-    @location(3) @interpolate(flat) kind: f32,
-    @location(4) @interpolate(flat) radius: f32,
-    @location(5) gradientPoint: vec2f,
-    @location(6) @interpolate(flat) gradientKind: f32,
-};
-
-@vertex
-fn vs_main(@location(0) position: vec2f, @location(1) uv: vec2f, @location(2) color: vec4f,
-           @location(3) shape: vec4f, @location(4) kind: f32, @location(5) radius: f32,
-           @location(6) gradientPoint: vec2f, @location(7) gradientKind: f32) -> VertexOut {
-    var out: VertexOut;
-    out.position = vec4f(position * uniforms.scale + uniforms.offset, 0.0, 1.0);
-    out.uv = uv;
-    out.color = color;
-    out.shape = shape;
-    out.kind = kind;
-    out.radius = radius;
-    out.gradientPoint = gradientPoint;
-    out.gradientKind = gradientKind;
-    return out;
-}
-
-// The texture coordinates of a pixel: its own, or, painted with a gradient,
-// the point of the ramp at t (linear: along it; radial: its distance; conic:
-// its angle over a turn), the centers of the ramp's end pixels at t = 0, 1.
-fn colorPoint(input: VertexOut) -> vec2f {
-    let point = input.gradientPoint;
-    var t = point.x;
-    if (input.gradientKind == GRADIENT_RADIAL) {
-        t = length(point);
-    } else if (input.gradientKind == GRADIENT_CONIC) {
-        t = fract(atan2(point.y, point.x) / (2.0 * PI));
-    }
-
-    let ramp = vec2f((clamp(t, 0.0, 1.0) * (RAMP_WIDTH - 1.0) + 0.5) / RAMP_WIDTH, 0.5);
-    return select(input.uv, ramp, input.gradientKind >= GRADIENT_LINEAR);
-}
-
-// The part of a pixel centered at 'p' (pixels) inside [-half, half].
-fn overlap(p: f32, half: f32) -> f32 {
-    return clamp(min(p + 0.5, half) - max(p - 0.5, -half), 0.0, 1.0);
-}
-
-@fragment
-fn fs_main(input: VertexOut) -> @location(0) vec4f {
-    // the texture, and the size of a pixel in the shape's units along its
-    // two axes, and in the pixels of an SDF page (derivatives: taken before
-    // any branch)
-    let texel = textureSample(colorTexture, colorSampler, colorPoint(input));
-    let color = texel * input.color;
-    let point = input.shape.xy;
-    let unitX = length(vec2f(dpdx(point.x), dpdy(point.x)));
-    let unitY = length(vec2f(dpdx(point.y), dpdy(point.y)));
-    let pagePoint = input.uv * input.shape.z;
-    let pageUnitX = length(vec2f(dpdx(pagePoint.x), dpdy(pagePoint.x)));
-    let pageUnitY = length(vec2f(dpdx(pagePoint.y), dpdy(pagePoint.y)));
-
-    // a glyph from its SDF: its distance to the outline (the red of its
-    // one-channel page, 0.5 on it, more inside, SDF_SPREAD SDF pixels at
-    // the ends), in screen pixels
-    if (input.kind == SHAPE_GLYPH_SDF) {
-        let distance = (texel.r * 255.0 - 128.0) / 128.0 * SDF_SPREAD;
-        let unit = (pageUnitX + pageUnitY) * 0.5;
-        return input.color * clamp(distance / unit + 0.5, 0.0, 1.0);
-    }
-
-    // a box with rounded corners: its signed distance to the edge, in pixels
-    if (input.kind == SHAPE_BOX && input.radius > 0.0) {
-        let unit = (unitX + unitY) * 0.5;
-        let inner = abs(point) - input.shape.zw + vec2f(input.radius);
-        let outside = length(max(inner, vec2f(0.0))) + min(max(inner.x, inner.y), 0.0) - input.radius;
-        return color * clamp(0.5 - outside / unit, 0.0, 1.0);
-    }
-
-    // a box: its overlap with the pixel along each axis
-    if (input.kind == SHAPE_BOX) {
-        let coverX = overlap(point.x / unitX, input.shape.z / unitX);
-        let coverY = overlap(point.y / unitY, input.shape.w / unitY);
-        return color * (coverX * coverY);
-    }
-
-    // a disc: its distance to the edge, in pixels
-    if (input.kind == SHAPE_DISC) {
-        let unit = (unitX + unitY) * 0.5;
-        let inside = (input.shape.z - length(point)) / unit;
-        return color * clamp(inside + 0.5, 0.0, 1.0);
-    }
-
-    // an arc, symmetric around the x axis (radius z, half width w, half
-    // angle 'radius'): its signed distance to the edge, butt ends
-    if (input.kind == SHAPE_ARC) {
-        let unit = (unitX + unitY) * 0.5;
-        let middle = input.shape.z;
-        let halfWidth = input.shape.w;
-        let halfAngle = input.radius;
-
-        // folded on the upper half; the band's distance (a whole ring)
-        let folded = vec2f(point.x, abs(point.y));
-        let band = abs(length(folded) - middle) - halfWidth;
-        var distance = band;
-
-        // an arc: the direction of its end; the side of it the point is on
-        // (negative within the arc's angle)
-        if (halfAngle < PI) {
-            let end = vec2f(cos(halfAngle), sin(halfAngle));
-            let side = end.x * folded.y - end.y * folded.x;
-
-            // within the angle: the band, cut by the end's line; beyond it:
-            // the distance to the end, a segment across the band
-            if (side <= 0.0) {
-                distance = max(band, side);
-            } else {
-                let along = clamp(dot(folded, end), middle - halfWidth, middle + halfWidth);
-                distance = length(folded - end * along);
-            }
-        }
-
-        return color * clamp(0.5 - distance / unit, 0.0, 1.0);
-    }
-
-    // an image, a glyph: as they are
-    return color;
-}
-)";
 
 // Rows of a texture copied to a buffer must start on multiples of this.
 static const uint32_t COPY_ROW_ALIGNMENT = 256;
@@ -335,7 +176,8 @@ void setRendererVsync(Renderer *renderer, bool vsync) {
     configureSurface(renderer);
 }
 
-static void createPipeline(Renderer *renderer);
+static void createPipelines(Renderer *renderer);
+static void releasePipelines(Renderer *renderer);
 
 /**
  * A new sample count: the pipeline (its count is fixed when made) and the
@@ -347,10 +189,10 @@ void setRendererSamples(Renderer *renderer, int samples) {
         return;
     }
 
-    // the pipeline of the new count (the frames submitted keep the former)
+    // the pipelines of the new count (the frames submitted keep the former)
     renderer->samples = count;
-    wgpuRenderPipelineRelease(renderer->pipeline);
-    createPipeline(renderer);
+    releasePipelines(renderer);
+    createPipelines(renderer);
     remakePipeline3d(renderer);
 
     // the textures drawn into
@@ -370,16 +212,18 @@ void resizeRenderer(Renderer *renderer, int width, int height) {
 // ### Pipeline #################################################################
 
 /**
- * The two bind group layouts: group 0 the uniforms (vertex stage), group 1 a
- * texture and its sampler (fragment stage).
+ * The bind group layouts: group 0 the uniforms (both stages), group 1 a
+ * texture and its sampler (fragment stage), group 2 the params and the
+ * images of a program's shader (fragment stage); the pipeline layout of a
+ * program's shader (the three groups).
  */
 static void createLayouts(Renderer *renderer) {
     WGPUDevice device = renderer->gpu->device;
 
-    // group 0: one uniform buffer
+    // group 0: one uniform buffer (the fragments read the window's size)
     WGPUBindGroupLayoutEntry uniformEntry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
     uniformEntry.binding = 0;
-    uniformEntry.visibility = WGPUShaderStage_Vertex;
+    uniformEntry.visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
     uniformEntry.buffer.type = WGPUBufferBindingType_Uniform;
 
     WGPUBindGroupLayoutDescriptor uniformDescriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
@@ -402,29 +246,80 @@ static void createLayouts(Renderer *renderer) {
     textureDescriptor.entryCount = 2;
     textureDescriptor.entries = textureEntries;
     renderer->textureLayout = wgpuDeviceCreateBindGroupLayout(device, &textureDescriptor);
+
+    // group 2: a block of params (its offset given at each draw), then the
+    // images
+    WGPUBindGroupLayoutEntry shaderEntries[1 + SHADER_IMAGE_SLOTS];
+    shaderEntries[0] = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+    shaderEntries[0].binding = 0;
+    shaderEntries[0].visibility = WGPUShaderStage_Fragment;
+    shaderEntries[0].buffer.type = WGPUBufferBindingType_Uniform;
+    shaderEntries[0].buffer.hasDynamicOffset = true;
+    shaderEntries[0].buffer.minBindingSize = SHADER_PARAMS_BYTES;
+
+    for (int i = 1; i <= SHADER_IMAGE_SLOTS; i++) {
+        shaderEntries[i] = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+        shaderEntries[i].binding = (uint32_t)i;
+        shaderEntries[i].visibility = WGPUShaderStage_Fragment;
+        shaderEntries[i].texture.sampleType = WGPUTextureSampleType_Float;
+        shaderEntries[i].texture.viewDimension = WGPUTextureViewDimension_2D;
+    }
+
+    WGPUBindGroupLayoutDescriptor shaderDescriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    shaderDescriptor.entryCount = 1 + SHADER_IMAGE_SLOTS;
+    shaderDescriptor.entries = shaderEntries;
+    renderer->shaderLayout = wgpuDeviceCreateBindGroupLayout(device, &shaderDescriptor);
+
+    // the pipeline layout of a program's shader
+    WGPUBindGroupLayout groups[3] = { renderer->uniformLayout, renderer->textureLayout, renderer->shaderLayout };
+    WGPUPipelineLayoutDescriptor layoutDescriptor = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+    layoutDescriptor.bindGroupLayoutCount = 3;
+    layoutDescriptor.bindGroupLayouts = groups;
+    renderer->shaderPipelineLayout = wgpuDeviceCreatePipelineLayout(device, &layoutDescriptor);
 }
 
 /**
- * The render pipeline: the shader, the vertex layout of Vertex2D, triangle
- * lists, premultiplied "over" blending, the renderer's sample count.
+ * How a blend mode mixes a premultiplied color with what is under it. The
+ * alpha of the surface is mixed "over" in every mode.
  */
-static void createPipeline(Renderer *renderer) {
-    WGPUDevice device = renderer->gpu->device;
+static WGPUBlendState blendStateOf(BlendMode mode) {
+    // "over": source + destination * (1 - source alpha)
+    WGPUBlendComponent over;
+    over.operation = WGPUBlendOperation_Add;
+    over.srcFactor = WGPUBlendFactor_One;
+    over.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
 
-    // the shader module
-    WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
-    source.code = viewOf(SHADER);
-    WGPUShaderModuleDescriptor moduleDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
-    moduleDescriptor.nextInChain = &source.chain;
-    WGPUShaderModule module = wgpuDeviceCreateShaderModule(device, &moduleDescriptor);
+    WGPUBlendState blend;
+    blend.color = over;
+    blend.alpha = over;
 
-    // the layout: the two groups
-    WGPUBindGroupLayout groups[2] = { renderer->uniformLayout, renderer->textureLayout };
-    WGPUPipelineLayoutDescriptor layoutDescriptor = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
-    layoutDescriptor.bindGroupLayoutCount = 2;
-    layoutDescriptor.bindGroupLayouts = groups;
-    WGPUPipelineLayout layout = wgpuDeviceCreatePipelineLayout(device, &layoutDescriptor);
+    switch (mode) {
+        case BlendMode::Alpha: {
+            break;
+        }
+        case BlendMode::Add: {
+            // light: source + destination
+            blend.color.dstFactor = WGPUBlendFactor_One;
+            break;
+        }
+        case BlendMode::Multiply: {
+            // a tinted glass: source * destination + destination * (1 -
+            // source alpha), so that a transparent source leaves it as it is
+            blend.color.srcFactor = WGPUBlendFactor_Dst;
+            break;
+        }
+    }
 
+    return blend;
+}
+
+/**
+ * A 2D render pipeline: the vertices of the shader module 'module' and its
+ * fragments (Vertex2D, triangle lists, the renderer's sample count), the
+ * bind groups of 'layout', blended in 'mode'.
+ */
+static WGPURenderPipeline createPipeline2D(Renderer *renderer, WGPUShaderModule module, WGPUPipelineLayout layout,
+                                           BlendMode mode) {
     // the vertices: position, texture coordinates, color, the point in its
     // shape with the shape's sizes, the kind of shape, its corners, the point
     // in its gradient and the kind of gradient (Vertex2D)
@@ -463,20 +358,15 @@ static void createPipeline(Renderer *renderer) {
     vertexLayout.attributeCount = 8;
     vertexLayout.attributes = attributes;
 
-    // premultiplied "over": source + destination * (1 - source alpha)
-    WGPUBlendState blend;
-    blend.color.operation = WGPUBlendOperation_Add;
-    blend.color.srcFactor = WGPUBlendFactor_One;
-    blend.color.dstFactor = WGPUBlendFactor_OneMinusSrcAlpha;
-    blend.alpha = blend.color;
-
+    // the target, blended in the mode
+    WGPUBlendState blend = blendStateOf(mode);
     WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
     target.format = renderer->format;
     target.blend = &blend;
 
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = module;
-    fragment.entryPoint = viewOf("fs_main");
+    fragment.entryPoint = viewOf("qx_fragment");
     fragment.targetCount = 1;
     fragment.targets = &target;
 
@@ -484,17 +374,86 @@ static void createPipeline(Renderer *renderer) {
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     descriptor.layout = layout;
     descriptor.vertex.module = module;
-    descriptor.vertex.entryPoint = viewOf("vs_main");
+    descriptor.vertex.entryPoint = viewOf("qx_vertex");
     descriptor.vertex.bufferCount = 1;
     descriptor.vertex.buffers = &vertexLayout;
     descriptor.primitive.topology = WGPUPrimitiveTopology_TriangleList;
     descriptor.multisample.count = (uint32_t)renderer->samples;
     descriptor.fragment = &fragment;
-    renderer->pipeline = wgpuDeviceCreateRenderPipeline(device, &descriptor);
+    return wgpuDeviceCreateRenderPipeline(renderer->gpu->device, &descriptor);
+}
 
-    // the pipeline keeps what it needs
+/**
+ * The renderer's own render pipelines, one per blend mode (its shader with
+ * the effect that changes nothing, groups 0 and 1); a new generation (the
+ * program's shaders make theirs again).
+ */
+static void createPipelines(Renderer *renderer) {
+    WGPUDevice device = renderer->gpu->device;
+
+    // the shader module
+    char *code = shaderSource(DEFAULT_EFFECT);
+    WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
+    source.code = viewOf(code);
+    WGPUShaderModuleDescriptor moduleDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    moduleDescriptor.nextInChain = &source.chain;
+    WGPUShaderModule module = wgpuDeviceCreateShaderModule(device, &moduleDescriptor);
+    memory::release(code);
+
+    // the layout: the two groups
+    WGPUBindGroupLayout groups[2] = { renderer->uniformLayout, renderer->textureLayout };
+    WGPUPipelineLayoutDescriptor layoutDescriptor = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+    layoutDescriptor.bindGroupLayoutCount = 2;
+    layoutDescriptor.bindGroupLayouts = groups;
+    WGPUPipelineLayout layout = wgpuDeviceCreatePipelineLayout(device, &layoutDescriptor);
+
+    // one pipeline per blend mode
+    for (int mode = 0; mode < BLEND_MODE_COUNT; mode++) {
+        renderer->pipelines[mode] = createPipeline2D(renderer, module, layout, (BlendMode)mode);
+    }
+
+    renderer->pipelineGeneration++;
+
+    // the pipelines keep what they need
     wgpuPipelineLayoutRelease(layout);
     wgpuShaderModuleRelease(module);
+}
+
+/**
+ * The pipeline of a program's shader for blend mode 'mode', made the first
+ * time a frame needs it (again after a new generation: another sample
+ * count).
+ */
+static WGPURenderPipeline shaderPipeline(Renderer *renderer, Shader *shader, BlendMode mode) {
+    // made for an older generation: made again
+    if (shader->generation != renderer->pipelineGeneration) {
+        releaseShaderPipelines(shader);
+        shader->generation = renderer->pipelineGeneration;
+    }
+
+    int index = (int)mode;
+    if (shader->pipelines[index] == nullptr) {
+        shader->pipelines[index] = createPipeline2D(renderer, shader->module, renderer->shaderPipelineLayout, mode);
+    }
+
+    return shader->pipelines[index];
+}
+
+/**
+ * True once the pipelines are made.
+ */
+bool isRendererStarted(const Renderer *renderer) {
+    return renderer->pipelines[(int)BlendMode::Alpha] != nullptr;
+}
+
+/**
+ * Releases the render pipelines.
+ */
+static void releasePipelines(Renderer *renderer) {
+    for (int mode = 0; mode < BLEND_MODE_COUNT; mode++) {
+        wgpuRenderPipelineRelease(renderer->pipelines[mode]);
+        renderer->pipelines[mode] = nullptr;
+    }
 }
 
 /**
@@ -503,13 +462,14 @@ static void createPipeline(Renderer *renderer) {
 static void createUniformsAndSampler(Renderer *renderer) {
     const Gpu *gpu = renderer->gpu;
 
-    // two vec2f: scale and offset
-    renderer->uniformBuffer = createBuffer(gpu, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, 16);
+    // three vec2f: scale, offset, the window's size (32 bytes: the size of a
+    // uniform struct is a multiple of its alignment, 8)
+    renderer->uniformBuffer = createBuffer(gpu, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, 32);
 
     WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
     entry.binding = 0;
     entry.buffer = renderer->uniformBuffer;
-    entry.size = 16;
+    entry.size = 32;
 
     WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     descriptor.layout = renderer->uniformLayout;
@@ -586,20 +546,18 @@ static void makeImageTexture(Renderer *renderer, Image *image) {
 }
 
 /**
- * Copies the rectangle (x, y, width, height) of the pixels of 'image' to its
- * texture: the rows are read in place, 'image->width' pixels apart.
+ * Copies the rectangle (x, y, width, height) of the texture of 'image' from
+ * the bytes at 'first': its first pixel, its rows 'rowBytes' apart.
  */
-static void uploadImageRectangle(Renderer *renderer, Image *image, int x, int y, int width, int height) {
+static void writeTextureRectangle(Renderer *renderer, Image *image, int x, int y, int width, int height,
+                                  const uint8_t *first, uint32_t rowBytes) {
     WGPUTexelCopyTextureInfo destination = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
     destination.texture = image->gpu.texture;
     destination.origin.x = (uint32_t)x;
     destination.origin.y = (uint32_t)y;
 
-    // from the first pixel of the rectangle; the last row needs only its own width
+    // the rows; the last one needs only its own width
     int pixelSize = bytesPerPixel(image);
-    size_t firstPixel = (size_t)y * (size_t)image->width + (size_t)x;
-    const uint8_t *first = pixelBytes(image) + firstPixel * (size_t)pixelSize;
-    uint32_t rowBytes = (uint32_t)(image->width * pixelSize);
     size_t size = (size_t)(height - 1) * rowBytes + (size_t)(width * pixelSize);
 
     WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
@@ -608,6 +566,30 @@ static void uploadImageRectangle(Renderer *renderer, Image *image, int x, int y,
 
     WGPUExtent3D extent = { (uint32_t)width, (uint32_t)height, 1 };
     wgpuQueueWriteTexture(renderer->gpu->queue, &destination, first, size, &layout, &extent);
+}
+
+/**
+ * Copies a changed rectangle of an image to its texture: from the copy the
+ * upload owns (its rows one after the other), else from the image's pixels
+ * in place ('image->width' pixels apart).
+ */
+static void uploadImageRectangle(Renderer *renderer, const ImageUpload *upload) {
+    Image *image = upload->image;
+    int pixelSize = bytesPerPixel(image);
+
+    // a copy of its own (RGBA): its rows are the rectangle's width apart
+    if (upload->copy != nullptr) {
+        const uint8_t *first = (const uint8_t *)upload->copy;
+        uint32_t rowBytes = (uint32_t)(upload->width * pixelSize);
+        writeTextureRectangle(renderer, image, upload->x, upload->y, upload->width, upload->height, first, rowBytes);
+        return;
+    }
+
+    // in place: from the rectangle's first pixel in the image
+    size_t firstPixel = (size_t)upload->y * (size_t)image->width + (size_t)upload->x;
+    const uint8_t *first = pixelBytes(image) + firstPixel * (size_t)pixelSize;
+    uint32_t rowBytes = (uint32_t)(image->width * pixelSize);
+    writeTextureRectangle(renderer, image, upload->x, upload->y, upload->width, upload->height, first, rowBytes);
 }
 
 /**
@@ -640,15 +622,30 @@ static void prepareImages(Renderer *renderer, const Frame *frame) {
         const ImageUpload *upload = &frame->uploads[i];
         bool hasTexture = upload->image->gpu.texture != nullptr;
         if (hasTexture) {
-            uploadImageRectangle(renderer, upload->image, upload->x, upload->y, upload->width, upload->height);
+            uploadImageRectangle(renderer, upload);
         }
     }
 
-    // the textures the batches need
+    // the white pixel's (the image of untextured shapes, and of a shader's
+    // images not given), then the textures the batches need, and their
+    // shaders' images
+    if (renderer->white->gpu.texture == nullptr) {
+        makeImageTexture(renderer, renderer->white);
+    }
+
     for (int i = 0; i < frame->batchCount; i++) {
-        Image *image = frame->batches[i].image != nullptr ? frame->batches[i].image : renderer->white;
+        const Batch2D *batch = &frame->batches[i];
+        Image *image = batch->image != nullptr ? batch->image : renderer->white;
         if (image->gpu.texture == nullptr) {
             makeImageTexture(renderer, image);
+        }
+
+        for (int slot = 0; slot < SHADER_IMAGE_SLOTS; slot++) {
+            Image *shaderImage = batch->shader.images[slot];
+            bool needsTexture = shaderImage != nullptr && shaderImage->gpu.texture == nullptr;
+            if (needsTexture) {
+                makeImageTexture(renderer, shaderImage);
+            }
         }
     }
 }
@@ -671,7 +668,7 @@ bool startRenderer(const Gpu *gpu, RendererOptions options, int width, int heigh
 
     // the pipeline and what it binds
     createLayouts(renderer);
-    createPipeline(renderer);
+    createPipelines(renderer);
     createUniformsAndSampler(renderer);
     start3d(renderer);
 
@@ -681,7 +678,7 @@ bool startRenderer(const Gpu *gpu, RendererOptions options, int width, int heigh
 
     const char *modeName = renderer->presentMode == WGPUPresentMode_Fifo ? "Fifo (vsync)" : "Immediate/Mailbox";
     printf("surface format %d, present %s, %d sample(s)\n", (int)renderer->format, modeName, renderer->samples);
-    return renderer->pipeline != nullptr;
+    return isRendererStarted(renderer);
 }
 
 /**
@@ -713,12 +710,50 @@ void stopRenderer(Renderer *renderer) {
     wgpuSamplerRelease(renderer->sampler);
     wgpuBindGroupRelease(renderer->uniformGroup);
     wgpuBufferRelease(renderer->uniformBuffer);
-    wgpuRenderPipelineRelease(renderer->pipeline);
+    releasePipelines(renderer);
+    if (renderer->paramsBuffer != nullptr) {
+        wgpuBufferRelease(renderer->paramsBuffer);
+    }
+
+    wgpuPipelineLayoutRelease(renderer->shaderPipelineLayout);
+    wgpuBindGroupLayoutRelease(renderer->shaderLayout);
     wgpuBindGroupLayoutRelease(renderer->textureLayout);
     wgpuBindGroupLayoutRelease(renderer->uniformLayout);
 }
 
 // ### Drawing a frame ##########################################################
+
+/**
+ * Binds group 2 of a program's shader in 'pass': its block of params (an
+ * offset in paramsBuffer) and its images (white when not given). The bind
+ * group is made for the draw and let go at once (the pass keeps it).
+ */
+static void bindShaderInputs(Renderer *renderer, WGPURenderPassEncoder pass, const ShaderUse *use) {
+    // the params, then the images' views
+    WGPUBindGroupEntry entries[1 + SHADER_IMAGE_SLOTS];
+    entries[0] = WGPU_BIND_GROUP_ENTRY_INIT;
+    entries[0].binding = 0;
+    entries[0].buffer = renderer->paramsBuffer;
+    entries[0].size = SHADER_PARAMS_BYTES;
+
+    for (int slot = 0; slot < SHADER_IMAGE_SLOTS; slot++) {
+        const Image *image = use->images[slot] != nullptr ? use->images[slot] : renderer->white;
+        entries[1 + slot] = WGPU_BIND_GROUP_ENTRY_INIT;
+        entries[1 + slot].binding = (uint32_t)(1 + slot);
+        entries[1 + slot].textureView = image->gpu.view;
+    }
+
+    WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    descriptor.layout = renderer->shaderLayout;
+    descriptor.entryCount = 1 + SHADER_IMAGE_SLOTS;
+    descriptor.entries = entries;
+    WGPUBindGroup group = wgpuDeviceCreateBindGroup(renderer->gpu->device, &descriptor);
+
+    // set at the offset of its block
+    uint32_t offset = (uint32_t)use->params * SHADER_PARAMS_BYTES;
+    wgpuRenderPassEncoderSetBindGroup(pass, 2, group, 1, &offset);
+    wgpuBindGroupRelease(group);
+}
 
 /**
  * Makes the GPU buffers hold the frame's vertices and indices (room doubled
@@ -753,6 +788,22 @@ static void growGpuBuffers(Renderer *renderer, const Frame *frame) {
 
         uint64_t size = (uint64_t)renderer->indexBufferRoom * sizeof(uint32_t);
         renderer->indexBuffer = createBuffer(gpu, WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst, size);
+    }
+
+    // the params of the shaders: at least one block (bound even unused)
+    uint32_t paramsNeeded = frame->paramsCount > 0 ? (uint32_t)frame->paramsCount : 1;
+    if (paramsNeeded > renderer->paramsRoom) {
+        if (renderer->paramsBuffer != nullptr) {
+            wgpuBufferRelease(renderer->paramsBuffer);
+        }
+
+        renderer->paramsRoom = renderer->paramsRoom == 0 ? 16 : renderer->paramsRoom;
+        while (renderer->paramsRoom < paramsNeeded) {
+            renderer->paramsRoom *= 2;
+        }
+
+        uint64_t size = (uint64_t)renderer->paramsRoom * SHADER_PARAMS_BYTES;
+        renderer->paramsBuffer = createBuffer(gpu, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, size);
     }
 }
 
@@ -894,17 +945,26 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
         prepareModels(renderer, frame);
     }
 
-    // pixels -> clip space: x * 2 / width - 1, 1 - y * 2 / height
-    float uniforms[4] = { 2.0f / (float)renderer->width, -2.0f / (float)renderer->height, -1.0f, 1.0f };
+    // pixels -> clip space: x * 2 / width - 1, 1 - y * 2 / height; the
+    // window's size (the effect's 'screen')
+    float width = (float)renderer->width;
+    float height = (float)renderer->height;
+    float uniforms[8] = { 2.0f / width, -2.0f / height, -1.0f, 1.0f, width, height, 0.0f, 0.0f };
     wgpuQueueWriteBuffer(gpu->queue, renderer->uniformBuffer, 0, uniforms, sizeof(uniforms));
 
-    // the vertices and indices of the frame, in one write each
+    // the vertices and indices of the frame, in one write each; the params
+    // of its shaders
     growGpuBuffers(renderer, frame);
     if (frame->vertexCount > 0) {
         wgpuQueueWriteBuffer(gpu->queue, renderer->vertexBuffer, 0, frame->vertices,
                              frame->vertexCount * sizeof(Vertex2D));
         wgpuQueueWriteBuffer(gpu->queue, renderer->indexBuffer, 0, frame->indices,
                              frame->indexCount * sizeof(uint32_t));
+    }
+
+    if (frame->paramsCount > 0) {
+        wgpuQueueWriteBuffer(gpu->queue, renderer->paramsBuffer, 0, frame->shaderParams,
+                             (size_t)frame->paramsCount * SHADER_PARAMS_BYTES);
     }
 
     // where the passes draw: the surface's texture, or multisampled the
@@ -958,9 +1018,11 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
 
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &passDescriptor);
 
-    // the batches: one draw call each, with its image
+    // the batches: one draw call each, with its image, through the pipeline
+    // of its shader and its blend mode
     if (frame->indexCount > 0) {
-        wgpuRenderPassEncoderSetPipeline(pass, renderer->pipeline);
+        WGPURenderPipeline current = renderer->pipelines[(int)BlendMode::Alpha];
+        wgpuRenderPassEncoderSetPipeline(pass, current);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, renderer->uniformGroup, 0, nullptr);
         wgpuRenderPassEncoderSetVertexBuffer(pass, 0, renderer->vertexBuffer, 0, frame->vertexCount * sizeof(Vertex2D));
         wgpuRenderPassEncoderSetIndexBuffer(pass, renderer->indexBuffer, WGPUIndexFormat_Uint32, 0,
@@ -971,6 +1033,20 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
             const Batch2D *batch = &frame->batches[i];
             if (!setScissor(renderer, pass, &batch->clip)) {
                 continue;
+            }
+
+            // its pipeline when it changes; a program's shader: its params and
+            // images too
+            Shader *shader = batch->shader.shader;
+            WGPURenderPipeline pipeline = shader != nullptr ? shaderPipeline(renderer, shader, batch->blend)
+                                                            : renderer->pipelines[(int)batch->blend];
+            if (pipeline != current) {
+                current = pipeline;
+                wgpuRenderPassEncoderSetPipeline(pass, current);
+            }
+
+            if (shader != nullptr) {
+                bindShaderInputs(renderer, pass, &batch->shader);
             }
 
             const Image *image = batch->image != nullptr ? batch->image : renderer->white;

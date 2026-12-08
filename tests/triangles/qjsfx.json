@@ -1,0 +1,5 @@
+{
+    "name": "triangles",
+    "libraries": ["../assert/build/test.qjslib"],
+    "window": { "width": 160, "height": 120, "title": "test triangles" }
+}

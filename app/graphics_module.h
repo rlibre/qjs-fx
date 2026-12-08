@@ -12,20 +12,32 @@
 //                                     (8 bits per channel), e.g. imported:
 //                                     import ship from "./ship.png" with { type: "bytes" };
 //   newImage(width, height, pixels?)  an image (pixels: RGBA bytes, not
-//                                     premultiplied, row by row; else transparent)
+//                                     premultiplied, row by row; else transparent);
+//                                     image.replacePixels(pixels, rect?): new pixels
+//                                     for it or its rect { x, y, width, height }, from
+//                                     the next frame built (user, 2026-12-08)
 //   newFont(bytes, size)              a TTF / OTF font given as its bytes, at
 //                                     'size' pixels per em; font.lineHeight,
 //                                     font.width(text) (pixels)
 //   newModel(bytes)                   a 3D model: a glTF file imported with
 //                                     { type: "model" }; model.minX ... maxZ
 //                                     (its bounds)
+//   newShader(code)                   a shader of the program: its WGSL, an
+//                                     effect() function (graphics/shader.h;
+//                                     user, 2026-12-08)
 // g: clear(r, g, b), color(r, g, b, a = 1), rectangle(x, y, w, h),
 //   circle(x, y, radius), line(x1, y1, x2, y2, width = 1),
 //   arc(x, y, radius, from, to, width = 1) (user, 2026-12-07: for the dial
 //   gauge of stdlib/ui; butt ends, smoothed by the shader),
 //   draw(image, x, y, angle = 0, scale = 1) (the image's center on x, y),
 //   print(text, x, y) (x, y: the top left of the line), font(font),
-//   push(), pop(), translate(x, y), rotate(angle), scale(sx, sy = sx),
+//   triangles(positions, colors?, indices?) (user, 2026-12-08: a mesh of the
+//   program's vertices, colors times the current one),
+//   blend(mode) ("alpha", "add", "multiply": user, 2026-12-08; each frame
+//   starts in "alpha"), shader(shader, params?, images?) (null: qjsfx's
+//   own; each frame starts with it), push(), pop() (the transform, the
+//   blend mode and the shader),
+//   translate(x, y), rotate(angle), scale(sx, sy = sx),
 //   width, height (of the window, pixels). Colors 0..1, angles in radians.
 // g, 3D (user, 2026-12-07; drawn BEFORE the 2D, with depth, whatever the
 //   order of the calls): camera(view, projection) (Float32Arrays of 16,
@@ -43,14 +55,21 @@
 // What the module works with, set by the game before the program runs.
 struct GraphicsContext {
     Painter           *painter;        // the drawing state of the frames; borrowed
-    FrameExchange     *exchange;       // where dropped images are retired; borrowed
+    FrameExchange     *exchange;       // where dropped images and shaders are retired; borrowed
     FT_Library         library;        // FreeType's, for newFont; borrowed
+    WGPUDevice         device;         // the GPU's, for newShader; borrowed
 };
 
 /**
  * Sets what the module works with (before the program runs).
  */
 void             setGraphicsContext(const GraphicsContext *context);
+
+/**
+ * Hands the replacements of pixels waiting (image.replacePixels) to the frame
+ * that begins: the game calls it at the start of each frame it builds.
+ */
+void             flushImageReplacements(Frame *frame);
 
 /**
  * Registers the native module "qjsfx/graphics" (before the program runs).

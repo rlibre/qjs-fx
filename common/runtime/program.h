@@ -128,6 +128,13 @@ JSModuleDef *newBytesModule(JSContext *ctx, const char *name, uint8_t *data, siz
                             JSFreeArrayBufferDataFunc *release);
 
 /**
+ * Creates the module of an import of text ({ type: "text" }): 'default' is
+ * the string of the 'size' bytes of UTF-8 at 'text' (copied). Returns
+ * nullptr with a pending exception.
+ */
+JSModuleDef *newTextModule(JSContext *ctx, const char *name, const char *text, size_t size);
+
+/**
  * import.meta.url and import.meta.main, like Node and Deno.
  */
 void setImportMeta(JSContext *ctx, JSModuleDef *module, const char *name, bool isMain);

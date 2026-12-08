@@ -56,22 +56,57 @@ struct ClipRect {
     int                height;
 };
 
-// A run of indices drawn with one image and one clip.
+// How what is drawn mixes with what is under it (g.blend; user,
+// 2026-12-08), the colors premultiplied: Alpha covers it ("over"), Add adds
+// to it (light), Multiply multiplies it (a tinted glass). Its value is the
+// index of its pipeline in the renderer.
+enum class BlendMode : uint8_t {
+    Alpha,
+    Add,
+    Multiply,
+};
+
+// The blend modes, for the renderer's pipelines.
+static const int BLEND_MODE_COUNT = 3;
+
+// A shader of the program (shader.h).
+struct Shader;
+
+// The images a program's shader reads besides the one drawn (shader.h:
+// SHADER_IMAGES).
+static const int SHADER_IMAGE_SLOTS = 3;
+
+// The shader the triangles are drawn with (g.shader; user, 2026-12-08), and
+// what it reads.
+struct ShaderUse {
+    Shader            *shader;         // borrowed (retired shaders outlive the frames that draw with them); nullptr: the renderer's
+    int                params;         // its block of params in the frame (index); -1 with no shader
+    Image             *images[SHADER_IMAGE_SLOTS]; // borrowed; nullptr: white
+};
+
+// A run of indices drawn with one image, one clip, one blend mode and one
+// shader.
 struct Batch2D {
     Image             *image;          // borrowed; nullptr: the renderer's white pixel
     ClipRect           clip;           // where it may draw
+    BlendMode          blend;          // how it mixes with what is under it
+    ShaderUse          shader;         // the shader it is drawn with
     uint32_t           firstIndex;     // in the frame's index array
     uint32_t           indexCount;     // indices of the run
 };
 
 // A rectangle of an image whose pixels changed while the frame was built:
-// the render thread copies it to the image's texture before drawing.
+// the render thread copies it to the image's texture before drawing, from
+// the image's pixels in place (pages of glyphs: the JS thread never writes
+// them again) or from a copy of its own (image.replacePixels: the program
+// may write the same pixels again while this frame is drawn).
 struct ImageUpload {
     Image             *image;          // borrowed
     int                x;              // pixels
     int                y;
     int                width;
     int                height;
+    uint32_t          *copy;           // width x height, RGBA8 premultiplied; memory::allocate'd, owned by the frame; nullptr: in place
 };
 
 // The 3D of the frames (user, 2026-12-07): the camera and the light, kept
@@ -117,6 +152,11 @@ struct Frame {
     int                height;
     float              jsMilliseconds; // the program's update + draw for it, ms (the fps panel)
     ClipRect           clip;           // the clip of the triangles added from now (g.clip)
+    BlendMode          blend;          // the blend mode of the triangles added from now (g.blend)
+    ShaderUse          shader;         // the shader of the triangles added from now (g.shader)
+    float             *shaderParams;   // memory::allocate'd: the blocks of params of the shaders, SHADER_PARAMS_SIZE floats each
+    int                paramsCount;    // blocks in shaderParams
+    int                paramsRoom;
     Scene3D            scene;          // camera and light of the models
     ModelDraw         *models;         // malloc'd; modelRoom of them
     int                modelCount;
@@ -156,10 +196,38 @@ uint32_t         addTriangles(Frame *frame, Image *image, uint32_t vertexCount, 
 void             addUpload(Frame *frame, Image *image, int x, int y, int width, int height);
 
 /**
+ * Notes that the rectangle (x, y, width, height) of 'image' takes the pixels
+ * 'copy' (width x height, RGBA8 premultiplied, memory::allocate'd): the frame
+ * owns them, copies them to the texture before it is drawn, and frees them
+ * when it is built again or freed.
+ */
+void             addUploadCopy(Frame *frame, Image *image, int x, int y, int width, int height, uint32_t *copy);
+
+/**
  * Limits what is added from now to the rectangle 'clip' of the window
  * ('clip->on' false: the whole window).
  */
 void             setFrameClip(Frame *frame, ClipRect clip);
+
+/**
+ * Mixes what is added from now with what is under it in 'mode'.
+ */
+void             setFrameBlend(Frame *frame, BlendMode mode);
+
+// The floats of a block of params of a shader (shader.h: SHADER_PARAMS).
+static const int SHADER_PARAMS_SIZE = 64;
+
+/**
+ * Adds a block of params for a shader: 'count' floats of 'params' (at most
+ * SHADER_PARAMS_SIZE), the rest 0. Returns its index (ShaderUse.params).
+ */
+int              addShaderParams(Frame *frame, const float *params, int count);
+
+/**
+ * Draws what is added from now with 'use' (its shader nullptr: the
+ * renderer's).
+ */
+void             setFrameShader(Frame *frame, ShaderUse use);
 
 /**
  * Draws 'model' placed by 'matrix' (16 floats, column-major) in this frame.

@@ -37,7 +37,12 @@ struct Renderer {
 
     WGPUBindGroupLayout uniformLayout; // owned: group 0, the uniforms
     WGPUBindGroupLayout textureLayout; // owned: group 1, a texture and the sampler
-    WGPURenderPipeline pipeline;       // owned
+    WGPURenderPipeline pipelines[BLEND_MODE_COUNT]; // owned: one per blend mode (a BlendMode is its index)
+    WGPUBindGroupLayout shaderLayout;  // owned: group 2 of a program's shader, its params and its images
+    WGPUPipelineLayout shaderPipelineLayout; // owned: the three groups of a program's shader
+    uint32_t           pipelineGeneration; // counts the makings of the 2D pipelines: a shader's older ones are made again
+    WGPUBuffer         paramsBuffer;   // owned; room for paramsRoom blocks of params of shaders
+    uint32_t           paramsRoom;
     WGPUBuffer         uniformBuffer;  // owned: pixels -> clip space
     WGPUBindGroup      uniformGroup;   // owned
     WGPUSampler        sampler;        // owned: linear, clamped
@@ -66,7 +71,7 @@ struct Renderer {
 };
 
 /**
- * Makes the pipeline, the buffers and the white image, and configures the
+ * Makes the pipelines, the buffers and the white image, and configures the
  * surface of 'gpu' at width x height. False after printing why.
  */
 bool             startRenderer(const Gpu *gpu, RendererOptions options, int width, int height, Renderer *renderer);
@@ -75,6 +80,12 @@ bool             startRenderer(const Gpu *gpu, RendererOptions options, int widt
  * Releases everything startRenderer() made.
  */
 void             stopRenderer(Renderer *renderer);
+
+/**
+ * True once startRenderer() made the pipelines (stopRenderer() is then
+ * due).
+ */
+bool             isRendererStarted(const Renderer *renderer);
 
 /**
  * The surface at a new size (0: minimized, nothing drawn).

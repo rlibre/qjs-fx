@@ -65,6 +65,8 @@ program changes them:
 | gradient (`g.gradient`) | none: shapes take the color |
 | transform (`translate`, `rotate`, `scale`) | none, nothing saved by `push` |
 | clip (`g.clip`) | the whole window |
+| blend mode (`g.blend`) | `"alpha"` |
+| shader (`g.shader`) | qjsfx's own |
 | background (`g.clear`) | black |
 | font (`g.font`) | kept from the previous frame |
 | 3D camera and light (`g.camera`, `g.light`) | kept from the previous frame |
@@ -86,6 +88,38 @@ the frame starts from that color. Without it, the background is black.
 `g.color(red, green, blue, alpha = 1)` sets the color of everything that
 follows: shapes, text, and images, which it tints. White draws images and
 text as they are; an alpha under 1 makes them translucent.
+
+### Blend modes
+
+`g.blend(mode)` sets how what follows (shapes, images, text) mixes with
+what is already drawn under it, until the next `g.blend` or `g.pop()`:
+
+| Mode | What it does | For |
+|---|---|---|
+| `"alpha"` | covers what is under it, as far as it is opaque: paint | almost everything; each frame starts in this mode |
+| `"add"` | adds its color to what is under it, toward white: light | glows, fire, sparks, light on a surface |
+| `"multiply"` | multiplies what is under it by its color: a tinted glass (white changes nothing, black darkens all) | shadows, tints |
+
+The alpha of the color still counts: in `"add"`, a color at alpha 0.5 adds
+half of itself. Another mode throws a `TypeError`. The 3D models are not
+concerned.
+
+Wrap a change of mode in `g.push()` and `g.pop()`: the mode before comes
+back by itself, and what is drawn after (the interface of `stdlib/ui`, for
+example) is not drawn as light by mistake.
+
+```js
+export function draw(g) {
+    drawScene(g);
+
+    // glows over the scene
+    g.push();
+    g.blend("add");
+    g.color(1, 0.6, 0.2, 0.5);
+    g.circle(320, 240, 60);
+    g.pop();
+}
+```
 
 ## Shapes
 
@@ -131,6 +165,42 @@ export function draw(g) {
 }
 ```
 
+### Triangles
+
+`g.triangles(positions, colors, indices)` draws triangles of the program's
+own vertices, all in one call: a mesh, a polygon, a deformed grid, light
+drawn with `g.blend("add")`.
+
+- `positions`: a `Float32Array` of x, y for each vertex, in pixels; the
+  current transform applies.
+- `colors` (or `null`): a `Float32Array` of r, g, b, a (0..1) for each
+  vertex, multiplied by the current color (`g.color`), and blended across
+  each triangle. Without it, every vertex has the current color.
+- `indices` (or `null`): a `Uint16Array` or a `Uint32Array`, three vertices
+  for each triangle; a vertex may be in several triangles (a grid of N x M
+  vertices needs N x M positions, not six per square). Without it, the
+  vertices go three by three.
+
+The clip and the blend mode apply; the edges are smoothed only with
+`"msaa": 4`, as those of images. Lengths that do not match (2 numbers a
+vertex, 4 numbers of color a vertex, 3 indices a triangle) or an index that
+names no vertex throw a `RangeError`; an array of another kind throws a
+`TypeError`.
+
+```js
+// a square of two triangles, its corners red, green, blue and white
+const positions = new Float32Array([100, 100, 300, 100, 300, 300, 100, 300]);
+const colors = new Float32Array([1, 0, 0, 1,  0, 1, 0, 1,  0, 0, 1, 1,  1, 1, 1, 1]);
+const indices = new Uint16Array([0, 1, 2,  0, 2, 3]);
+
+export function draw(g) {
+    g.triangles(positions, colors, indices);
+}
+```
+
+Fill the arrays once and change their numbers in place each frame: the
+call reads them as they are, without copying them first.
+
 ## Transforms
 
 A current transform applies to everything drawn after it (shapes, images,
@@ -140,12 +210,14 @@ text, and the positions of gradients):
 - `g.rotate(angle)` turns what follows by `angle` radians, clockwise on the
   screen, around the current origin.
 - `g.scale(sx, sy = sx)` scales what follows.
-- `g.push()` saves the current transform, `g.pop()` restores the one saved
-  last. At most 32 can be saved: one more `push` throws a `RangeError`, and
-  so does a `pop` with nothing saved.
+- `g.push()` saves the current transform, blend mode (see
+  [Blend modes](#blend-modes)) and shader (see [Shaders](#shaders)),
+  `g.pop()` restores the ones saved last. At
+  most 32 can be saved: one more `push` throws a `RangeError`, and so does a
+  `pop` with nothing saved.
 
-`push` and `pop` save the transform only: not the color, the gradient or
-the font.
+`push` and `pop` save the transform, the blend mode and the shader only:
+not the color, the gradient or the font.
 
 Transforms combine in the order of the calls: the usual way to draw a thing
 turned about its own center is to move the origin there, then turn.
@@ -256,6 +328,44 @@ export function draw(g) {
 The edges of an image's quad are smoothed only with `"msaa": 4` (see
 [Smoothing](#smoothing-the-shader-and-msaa)); an image whose own pixels fade
 out at its border, as the disc above, looks smooth either way.
+
+### Replacing the pixels of an image
+
+`image.replacePixels(pixels, rect)` gives an image new pixels, without
+making a new image: an image the program computes and changes as it runs (a
+light map, a terrain dug, a texture made by the program). `pixels` are RGBA
+bytes, as `newImage` takes them:
+
+- `image.replacePixels(pixels)`: all its pixels, `width` x `height` of them;
+- `image.replacePixels(pixels, { x, y, width, height })`: only those of
+  that rectangle, and `pixels` holds `width` x `height` of them. Only that
+  part goes to the GPU.
+
+The bytes are copied at the call: the program may write them again at once.
+The frames built from then on draw the new pixels, whenever the call is made
+(in `load()`, `update()`, `draw()` or an event). A rectangle not within the
+image (the four numbers are needed) or too few bytes throw a `RangeError`.
+
+```js
+const WIDTH = 160;
+const HEIGHT = 90;
+const pixels = new Uint8Array(WIDTH * HEIGHT * 4);
+let light;
+
+export function load() {
+    light = newImage(WIDTH, HEIGHT, pixels);
+}
+
+export function update(dt) {
+    computeLight(pixels);       // the program writes its bytes
+    light.replacePixels(pixels);
+}
+
+export function draw(g) {
+    // drawn over the whole window: the GPU smooths it as it scales it up
+    g.draw(light, g.width / 2, g.height / 2, 0, g.width / WIDTH);
+}
+```
 
 ## Fonts and text
 
@@ -412,6 +522,78 @@ first time they are drawn, made again after a new stop.
 
 For a conic gradient that goes all the way round without a seam, give the
 last stop (offset 1) the color of the first.
+
+## Shaders
+
+A shader of the program changes the color of every pixel qjsfx draws, as
+LÖVE's `setShader`: it is written in WGSL (the shading language of
+WebGPU), as an `effect` function.
+
+```js
+import { newShader } from "qjsfx/graphics";
+
+const PULSE = `
+fn effect(color: vec4f, uv: vec2f, pixel: vec2f) -> vec4f {
+    let time = params[0].x;
+    let glow = 0.5 + 0.5 * sin(time * 3.0 + uv.x * 12.0);
+    return color * vec4f(1.0, glow, glow, 1.0);
+}`;
+
+let pulse;
+let time = 0;
+
+export function load() {
+    pulse = newShader(PULSE);
+}
+
+export function update(dt) {
+    time += dt;
+}
+
+export function draw(g) {
+    g.shader(pulse, new Float32Array([time]));
+    g.rectangle(100, 100, 300, 120, 12);
+    g.shader(null);
+}
+```
+
+`newShader(code)` compiles the WGSL at once: an error throws a
+`SyntaxError` with the compiler's message, whose lines are those of
+`code`. The code may also come from a `.wgsl` file of the project,
+imported as text (see [Importing files](project.md#as-text)):
+
+```js
+import pulseCode from "./shaders/pulse.wgsl" with { type: "text" };
+```
+
+The `effect` function gets, for each pixel:
+
+| Argument | What it is |
+|---|---|
+| `color: vec4f` | the color qjsfx would draw: the texture times the current color, the edge of the shape smoothed, premultiplied by its alpha |
+| `uv: vec2f` | 0..1 across the shape drawn (its box, the square around a disc or a ring), or the texture's coordinates for an image or text |
+| `pixel: vec2f` | the pixel in the window (its middle), pixels from the top left |
+
+and returns the color to draw (premultiplied: its red, green and blue
+times its alpha). It may also use:
+
+| Name | What it is |
+|---|---|
+| `params` | `array<vec4f, 16>`: the 64 numbers given to `g.shader` (`params[0].x` is the first, `params[0].y` the second, `params[1].x` the fifth...) |
+| `screen` | `vec2f`: the window's size, pixels |
+| `texel(uv)` | the image being drawn, read anywhere (for an outline, a ripple, a blur) |
+| `image0(uv)`, `image1(uv)`, `image2(uv)` | the images given to `g.shader`, read anywhere; white without |
+
+The names starting with `qx` or `QX_` are qjsfx's own: do not use them.
+
+`g.shader(shader, params, images)` draws what follows with the shader
+(shapes, images, text, triangles; not the 3D models), until the next
+`g.shader` or `g.pop()`; `g.shader(null)` comes back to qjsfx's own. Each
+frame starts with qjsfx's own. `params` is a `Float32Array` of 64 numbers at
+most (the others are 0); `images` an array of 3 images at most. Both are
+taken at the call: change them for the next call, not for the one made.
+`g.push()` and `g.pop()` save and restore the shader with the transform and
+the blend mode; the blend mode applies to what the shader returns.
 
 ## Smoothing: the shader and msaa
 

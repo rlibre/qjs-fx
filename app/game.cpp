@@ -66,9 +66,11 @@ void callExport(GameState *state, const char *name, int argc, JSValueConst *argv
 void buildFrame(GameState *state, const FrameRequest *request) {
     JSContext *ctx = state->ctx;
 
-    // the frame, empty, at the window's size; the painter on it
+    // the frame, empty, at the window's size, with the replacements of
+    // pixels asked since the previous one; the painter on it
     Frame *frame = buildingFrame(state->game->exchange);
     beginFrame(frame, request->width, request->height);
+    flushImageReplacements(frame);
     beginPainting(&state->painter, frame);
     setGraphicsSize(state->graphics, request->width, request->height, request->pixelRatio);
 
@@ -270,7 +272,7 @@ int runGamePackage(Game *game, const package::Reader *reader, const rt::Permissi
 
     // what the graphics and input modules work with
     defaultScene(&state.painter.scene);
-    GraphicsContext context = { &state.painter, game->exchange, game->library };
+    GraphicsContext context = { &state.painter, game->exchange, game->library, game->device };
     setGraphicsContext(&context);
     resetInput(&state.input, game->exchange);
     setInputState(&state.input);

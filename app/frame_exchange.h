@@ -107,11 +107,12 @@ struct MouseEvent {
     int                button;         // 1 left, 2 right, 3 middle; 0 for a move
 };
 
-// An image or a model the program dropped, freed once the frames that may
-// draw it are drawn.
+// An image, a model or a shader the program dropped, freed once the frames
+// that may draw with it are drawn. One of the three is set.
 struct RetiredItem {
-    Image             *image;          // owned; nullptr for a model
-    Model             *model;          // owned; nullptr for an image
+    Image             *image;          // owned; or nullptr
+    Model             *model;          // owned; or nullptr
+    Shader            *shader;         // owned; or nullptr
     uint64_t           frameNumber;    // the frame being built when it was dropped
 };
 
@@ -207,6 +208,11 @@ void             retireImage(FrameExchange *exchange, Image *image);
  * The program no longer uses 'model': freed later by the render thread.
  */
 void             retireModel(FrameExchange *exchange, Model *model);
+
+/**
+ * The program no longer uses 'shader': freed later by the render thread.
+ */
+void             retireShader(FrameExchange *exchange, Shader *shader);
 
 /**
  * The clipboard's text (qjsfx/input getClipboard): a copy of the last one the

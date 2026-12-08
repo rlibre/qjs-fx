@@ -33,6 +33,7 @@ completion.
   - [Button](#button)
   - [Checkbox and Switch](#checkbox-and-switch)
   - [Slider](#slider)
+  - [Knob](#knob)
   - [List](#list)
   - [TextField](#textfield)
   - [Dropdown](#dropdown)
@@ -433,6 +434,34 @@ moved by the arrows while it has the focus (Left / Down and Right / Up by a
 ```js
 new Slider({ min: 0, max: 10, step: 1, value: settings.level, grow: 1,
              onChange: value => { settings.level = value; } });
+```
+
+### Knob
+
+A value from `min` to `max` turned as the knob of an audio device: an arc of
+270 degrees open at the bottom, filled up to the value in the accent, a round
+body in its middle with a mark that points at the value. Its default size is
+48 x 48 (`size`: the side of the dial).
+
+- A vertical drag turns it: up for more, the whole range over 200 pixels.
+  With Shift held, ten times slower, for a fine setting (pressing or letting
+  go of Shift during the drag goes on from where the value is).
+- A notch of the wheel, or an arrow while it has the focus, moves it by a
+  `step` (a hundredth of the range without step); Page Up / Page Down by ten
+  steps; Home and End to the ends.
+- A double click gives back `defaultValue` (default: the `value` it was made
+  with).
+
+Options: `min`, `max`, `step`, `value`, `defaultValue`, `size`, `format`
+(`(value) => text`: the text written under it; without it, no text),
+`onChange(value, knob)`. Its style: `track`, `accent`, `mark` (the mark),
+`background` and `borderColor` (the body), `thickness` (the arc's band,
+default a twelfth of its size).
+
+```js
+new Knob({ min: 60, max: 200, step: 1, value: 120, size: 64,
+           format: value => `${value} BPM`,
+           onChange: value => { sequencer.tempo = value; } });
 ```
 
 ### List
@@ -919,10 +948,11 @@ object.
 | `cursor` | The mouse cursor over it: `"default"`, `"pointer"`, `"text"`, `"none"`. Inherited. |
 | `accent` | What shows a value: a slider's fill, a checked box, a switch on, the bar under the chosen tab, a text field's selection and caret, a gauge in its optimum region. |
 | `track` | The rail of a slider or a switch, a gauge's empty part, the scroll indicator of a list or a view, the placeholder of a text field or a dropdown. |
-| `knob` | The knob of a slider or a switch. |
+| `thumb` | The knob of a slider or a switch (the web's "thumb"). A slider's `borderColor` is a ring around it. |
+| `mark` | The mark of a `Knob`, that points at its value. |
 | `gap` | Between the children of a box or a grid; between the mark and the text of a checkbox or a switch. |
 | `warning`, `danger` | A gauge's colors next to and far from its optimum region. |
-| `thickness` | A gauge's bar or arc, in pixels. |
+| `thickness` | A gauge's bar or arc, a knob's arc, in pixels. |
 | `fill` | A gauge's fill: `"zone"` (default) or `"gradient"`. |
 | `overflow` | `"visible"` (default) or `"hidden"`: see [Overflow](#overflow). |
 | `minWidth` | The least width of a dialog, in pixels. |
@@ -1025,7 +1055,12 @@ new Page({ align: "stretch", style: { paddingX: 20, paddingY: 14, cursor: "none"
 ### Themes
 
 `stdlib/ui` exports two themes with the same shapes and sizes: `darkTheme`
-and `lightTheme`. `defaultTheme` is the dark one. Give a theme to `new Ui({
+and `lightTheme`. `defaultTheme` is the dark one. Both are painted with one
+family of blues, from #021024 (the darkest) through #052659, #5483B3 and
+#7DA0CA to #C1E8FF (the lightest): the dark theme lays the light ones over
+the dark ones, the light theme the other way round. The buttons, a list's
+line selected and a menu item hovered take #3E6C9C, a little darker than
+the accent #5483B3, so that their white text reads well. Give a theme to `new Ui({
 theme })`, or change it at any time: every style is resolved again from the
 next frame.
 
@@ -1072,7 +1107,7 @@ the themes fill:
 | `Ui` | The root: the default `textColor` and `cursor`, and the window's `background` (`ui.background`). |
 | `Component` | Every component. |
 | `Box`, `Page` | The boxes, the pages (`VBox` and `HBox` may be added). |
-| `Label`, `Button`, `Checkbox`, `Switch`, `Slider`, `TextField`, `ImageView`, `Canvas`, `Gauge` | Those components. |
+| `Label`, `Button`, `Checkbox`, `Switch`, `Slider`, `Knob`, `TextField`, `ImageView`, `Canvas`, `Gauge` | Those components. |
 | `List`, `ListRow` | A list, and its lines (states `hover`, `selected`, `disabled`). |
 | `Dropdown`, `PopupList`, `PopupListRow` | A dropdown, its open list, and the lines of that list (over `ListRow`). |
 | `Menu`, `MenuItem` | A context menu and its items. |
@@ -1102,8 +1137,9 @@ There is no option to set another scale.
 
 ## A HUD and menus over a game
 
-The demos (`demos/rebond`, `demos/usine`, `demos/flipper`, `demos/empilo`)
-show the interface over a game that keeps running:
+The demos (`demos/rebond`, `demos/usine`, `demos/flipper`, `demos/empilo`,
+`demos/prisme`, `demos/surface`, `demos/cadence`) show the interface over a
+game that keeps running:
 
 - `draw(g)` draws the game, then `ui.draw(g)`: a `Page` has no background, so
   the game shows around the components.

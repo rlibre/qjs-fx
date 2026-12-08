@@ -8,6 +8,7 @@
 #include "gpu_device.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <webgpu/wgpu.h>
@@ -189,6 +190,29 @@ static WGPUSurface createSurface(WGPUInstance instance, SDL_Window *window) {
 }
 
 /**
+ * The back ends the instance may use: the one the environment variable
+ * WGPU_BACKEND names ("vulkan" or "dx12", to try it: user, 2026-12-08),
+ * else all of them (wgpu chooses).
+ */
+static WGPUInstanceBackend chosenBackends() {
+    const char *name = getenv("WGPU_BACKEND");
+    if (name == nullptr) {
+        return WGPUInstanceBackend_All;
+    }
+
+    if (strcmp(name, "vulkan") == 0) {
+        return WGPUInstanceBackend_Vulkan;
+    }
+
+    if (strcmp(name, "dx12") == 0) {
+        return WGPUInstanceBackend_DX12;
+    }
+
+    printf("WGPU_BACKEND: '%s' is not a back end (vulkan or dx12): all of them\n", name);
+    return WGPUInstanceBackend_All;
+}
+
+/**
  * Makes the instance, the surface, the adapter, the device and its queue.
  */
 bool startGpu(SDL_Window *window, Gpu *gpu) {
@@ -196,8 +220,18 @@ bool startGpu(SDL_Window *window, Gpu *gpu) {
     wgpuSetLogCallback(onLog, nullptr);
     wgpuSetLogLevel(WGPULogLevel_Warn);
 
-    // the instance and the surface on the window
-    gpu->instance = wgpuCreateInstance(nullptr);
+    // the instance, on the back ends chosen (wgpu-native's extension of its
+    // descriptor; zero: its defaults)
+    WGPUInstanceExtras extras;
+    memset(&extras, 0, sizeof(extras));
+    extras.chain.sType = (WGPUSType)WGPUSType_InstanceExtras;
+    extras.backends = chosenBackends();
+
+    WGPUInstanceDescriptor instanceDescriptor = WGPU_INSTANCE_DESCRIPTOR_INIT;
+    instanceDescriptor.nextInChain = &extras.chain;
+    gpu->instance = wgpuCreateInstance(&instanceDescriptor);
+
+    // the surface on the window
     gpu->surface = createSurface(gpu->instance, window);
     if (gpu->surface == nullptr) {
         printf("no surface on the window\n");

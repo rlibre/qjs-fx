@@ -36,6 +36,10 @@
 // its glTF file is converted here and the package holds the converted bytes,
 // under the same entry name; newModel(bytes) reads them.
 //
+// A text (user, 2026-12-08: the WGSL of a shader) is imported the same way
+// with { type: "text" }: the file goes into the package as it is, and
+// qjsfx-run gives a string of its UTF-8 instead of an array.
+//
 // qjsx also had { type: "image" } (PNG converted by the tool for its small
 // displays): not in qjsfx, qjsfx-run decodes the PNG itself.
 //
@@ -48,10 +52,11 @@ import { sha256 } from "sys/crypto";
 import { hex } from "qjsfx:util";
 import { MODEL_TYPE, convertModel } from "qjsfx:model";
 
-// The values of the attribute 'type' that import a file: as its bytes, or
-// as a 3D model converted at build (qjsfx:model).
+// The values of the attribute 'type' that import a file: as its bytes, as
+// a 3D model converted at build (qjsfx:model), or as its text.
 export const BYTES_TYPE = "bytes";
-const IMPORT_TYPES = [BYTES_TYPE, MODEL_TYPE];
+const TEXT_TYPE = "text";
+const IMPORT_TYPES = [BYTES_TYPE, MODEL_TYPE, TEXT_TYPE];
 
 // Prefix of the entries of the package that hold the files, and their
 // alignment in the archive (qjsfx-run reads them where the package lies).
@@ -70,7 +75,8 @@ const BYTES_OUTLINE = {
 
 /**
  * What the import attributes of an import ask for: null for a module (no
- * 'with' clause: 'attributes' null), BYTES_TYPE for a file.
+ * 'with' clause: 'attributes' null), else the type of the file
+ * (IMPORT_TYPES).
  * Any other attribute or type is an error at 'place' ("file:line:column").
  */
 export function importType(attributes, place) {

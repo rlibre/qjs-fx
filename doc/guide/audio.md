@@ -52,6 +52,7 @@ voice of its own.
 | `pan` | `0` | -1 left, 0 centered, 1 right |
 | `pitch` | `1` | a speed ratio from 0.01 to 100: 2 plays an octave higher and twice as fast |
 | `loop` | `false` | `true`: plays again from the start for ever, until `stop()` |
+| `at` | at once | when it starts, seconds of the clock `time()` (see [Sounds in time](#sounds-in-time)) |
 
 The pan fades the far side and leaves the near side as it is: at `-1` only the
 left channel is heard.
@@ -126,6 +127,60 @@ export function keypressed(key) {
 ```
 
 Every voice stops when the program ends.
+
+## Sounds in time
+
+A drum machine, a sequencer or music made by the program needs its sounds at
+exact times. Playing each sound when its frame comes is not enough: a frame
+comes every 17 ms (at 60 frames a second), so a sound would come up to 17 ms
+early or late, which is heard on fast beats.
+
+The mix has its own clock instead: `time()` gives the seconds of sound mixed
+since the sound device opened. `play({ at })` sets the voice up at once and
+starts it at that time of the clock. The mix goes by blocks of about 10 ms
+and a voice starts at the block nearest its time, so it sounds within half a
+block (about 5 ms) of it.
+
+Plan the sounds a little ahead, each at its exact time, from `update`:
+
+```js
+import { newSound, time } from "qjsfx/audio";
+import tickFile from "./tick.wav" with { type: "bytes" };
+
+const AHEAD = 0.1;          // seconds planned ahead
+const BEAT = 0.5;           // seconds between two ticks
+
+let tick;
+let next;
+
+export function load() {
+    tick = newSound(tickFile);
+    next = time() + AHEAD;
+}
+
+export function update(dt) {
+    // every tick due before the clock plus AHEAD, at its own time
+    while (next < time() + AHEAD) {
+        tick.play({ at: next });
+        next += BEAT;
+    }
+}
+```
+
+What to know:
+
+- a time past, or too close to come in the next block, starts the voice at
+  once;
+- until it starts, the voice counts as playing (`isPlaying()` is true) and
+  among the 64, and `stop()` cancels it;
+- the clock goes on between runs and never goes back; what is heard comes a
+  little after it, by the latency of the sound device, the same for every
+  sound;
+- the clock goes by blocks: read it again in each `update` rather than
+  adding `dt` to it.
+
+`demos/cadence`, a drum machine, plays its steps this way (its
+`src/sequencer.js`).
 
 ## The volume of everything
 

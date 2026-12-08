@@ -218,9 +218,13 @@ static Color frameColor(float ms) {
  * Draws the panel into the frame.
  */
 void drawFpsPanel(const FpsPanel *panel, Frame *frame, int width) {
-    // a painter of its own: no transform, no clip; the frame's 3D untouched
+    // a painter of its own: no transform, no clip, blended "over" with the
+    // renderer's shader (the program may have left another mode, a shader
+    // of its own); the frame's 3D untouched
     ClipRect wholeWindow = {};
     setFrameClip(frame, wholeWindow);
+    setFrameBlend(frame, BlendMode::Alpha);
+    setFrameShader(frame, ShaderUse{ nullptr, -1, {} });
     Painter painter = {};
     painter.frame = frame;
     painter.transform = Transform{ 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };

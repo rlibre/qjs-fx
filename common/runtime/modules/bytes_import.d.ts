@@ -107,3 +107,20 @@ declare module "*.glb" {
     const model: Uint8Array;
     export default model;
 }
+
+/**
+ * A file of the project imported as text (UTF-8):
+ *
+ * ```js
+ * import waterCode from "./water.wgsl" with { type: "text" };
+ * ```
+ *
+ * The file is copied into the package by `qjsfx build`; the import gives its
+ * text. Give a `.wgsl` file to `newShader()` of `qjsfx/graphics`. For
+ * another extension, declare it the same way in a `.d.ts` of the project.
+ */
+declare module "*.wgsl" {
+    /** The text of the file. */
+    const text: string;
+    export default text;
+}

@@ -22,6 +22,10 @@
 void beginPainting(Painter *painter, Frame *frame) {
     painter->frame = frame;
     painter->color = 0xffffffff;
+    painter->tint[0] = 1.0f;
+    painter->tint[1] = 1.0f;
+    painter->tint[2] = 1.0f;
+    painter->tint[3] = 1.0f;
     painter->gradient = nullptr;
     painter->transform = Transform{ 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
     painter->depth = 0;
@@ -33,6 +37,10 @@ void beginPainting(Painter *painter, Frame *frame) {
  */
 void setColor(Painter *painter, float red, float green, float blue, float alpha) {
     painter->color = premultipliedColor(red, green, blue, alpha);
+    painter->tint[0] = red;
+    painter->tint[1] = green;
+    painter->tint[2] = blue;
+    painter->tint[3] = alpha;
     painter->gradient = nullptr;
 }
 
@@ -44,28 +52,46 @@ void setGradient(Painter *painter, Gradient *gradient) {
 }
 
 /**
- * Saves the transform.
+ * The blend mode of what follows (kept by the frame, as its clip).
  */
-bool pushTransform(Painter *painter) {
+void setBlend(Painter *painter, BlendMode mode) {
+    setFrameBlend(painter->frame, mode);
+}
+
+/**
+ * The shader of what follows (kept by the frame, as its blend mode).
+ */
+void setShader(Painter *painter, ShaderUse use) {
+    setFrameShader(painter->frame, use);
+}
+
+/**
+ * Saves the transform, the blend mode and the shader.
+ */
+bool pushState(Painter *painter) {
     if (painter->depth == TRANSFORM_STACK) {
         return false;
     }
 
     painter->stack[painter->depth] = painter->transform;
+    painter->blendStack[painter->depth] = painter->frame->blend;
+    painter->shaderStack[painter->depth] = painter->frame->shader;
     painter->depth++;
     return true;
 }
 
 /**
- * Restores the transform.
+ * Restores the transform, the blend mode and the shader.
  */
-bool popTransform(Painter *painter) {
+bool popState(Painter *painter) {
     if (painter->depth == 0) {
         return false;
     }
 
     painter->depth--;
     painter->transform = painter->stack[painter->depth];
+    setFrameBlend(painter->frame, painter->blendStack[painter->depth]);
+    setFrameShader(painter->frame, painter->shaderStack[painter->depth]);
     return true;
 }
 
@@ -338,6 +364,57 @@ void drawLine(Painter *painter, float x1, float y1, float x2, float y2, float wi
     Shape box = { (x1 + x2) / 2.0f, (y1 + y2) / 2.0f, dx / length, dy / length, halfLength, halfWidth,
                   halfLength, halfWidth, SHAPE_BOX, 0.0f };
     shapeQuad(painter, &box);
+}
+
+/**
+ * The vertex of 'mesh' that its index number 'i' names (the vertices three
+ * by three without indices).
+ */
+static uint32_t meshIndex(const TriangleMesh *mesh, int i) {
+    if (mesh->shortIndices != nullptr) {
+        return mesh->shortIndices[i];
+    }
+
+    if (mesh->longIndices != nullptr) {
+        return mesh->longIndices[i];
+    }
+
+    return (uint32_t)i;
+}
+
+/**
+ * Triangles of the program's vertices.
+ */
+void drawTriangles(Painter *painter, const TriangleMesh *mesh) {
+    // nothing to draw without vertices or without triangles
+    bool hasIndices = mesh->shortIndices != nullptr || mesh->longIndices != nullptr;
+    int indexCount = hasIndices ? mesh->indexCount : mesh->vertexCount;
+    if (mesh->vertexCount == 0 || indexCount == 0) {
+        return;
+    }
+
+    Vertex2D *vertices;
+    uint32_t *indices;
+    uint32_t first = addTriangles(painter->frame, nullptr, (uint32_t)mesh->vertexCount, (uint32_t)indexCount,
+                                  &vertices, &indices);
+
+    // the vertices through the transform, on the white pixel, each of its
+    // color times the current one
+    const float *tint = painter->tint;
+
+    for (int i = 0; i < mesh->vertexCount; i++) {
+        putVertex(painter, &vertices[i], mesh->positions[2 * i], mesh->positions[2 * i + 1], 0.5f, 0.5f);
+        if (mesh->colors != nullptr) {
+            const float *rgba = &mesh->colors[4 * i];
+            vertices[i].color = premultipliedColor(rgba[0] * tint[0], rgba[1] * tint[1], rgba[2] * tint[2],
+                                                   rgba[3] * tint[3]);
+        }
+    }
+
+    // the triangles, numbered from the first vertex
+    for (int i = 0; i < indexCount; i++) {
+        indices[i] = first + meshIndex(mesh, i);
+    }
 }
 
 /**

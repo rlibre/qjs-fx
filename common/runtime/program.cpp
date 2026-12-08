@@ -80,20 +80,22 @@ const package::Entry *findBytecode(const package::Reader *reader, const char *na
 const char *const BYTES_PREFIX = "bytes/";
 const char *const BYTES_TYPE = "bytes";
 const char *const MODEL_TYPE = "model";
+const char *const TEXT_TYPE = "text";
 
 // What an import asks for (its import attribute 'type').
 enum class ImportType {
     Module,        // no type: a JS module, or a native one
     Bytes,         // type "bytes": the bytes of a file
     Model,         // type "model": a 3D model, converted by the build
+    Text,          // type "text": the text of a file (UTF-8), as a string (user, 2026-12-08: WGSL)
     Unsupported,   // any other type: an exception is pending
 };
 
 /**
  * What the import attributes of the module 'name' ask for ('attributes':
  * JS_UNDEFINED without a 'with' clause, else an object of strings). Another
- * type than "bytes" or "model" is a TypeError ('qjsfx build' refuses it where
- * it is written; the sources run by 'qjsx run' reach this one).
+ * type than "bytes", "model" or "text" is a TypeError ('qjsfx build' refuses
+ * it where it is written; the sources run by 'qjsx run' reach this one).
  */
 ImportType importType(JSContext *ctx, JSValueConst attributes, const char *name) {
     // no 'with' clause: a module
@@ -119,15 +121,17 @@ ImportType importType(JSContext *ctx, JSValueConst attributes, const char *name)
         return ImportType::Unsupported;
     }
 
-    // "bytes", "model", or a type this runtime does not have
+    // "bytes", "model", "text", or a type this runtime does not have
     ImportType asked = ImportType::Unsupported;
     if (strcmp(text, BYTES_TYPE) == 0) {
         asked = ImportType::Bytes;
     } else if (strcmp(text, MODEL_TYPE) == 0) {
         asked = ImportType::Model;
+    } else if (strcmp(text, TEXT_TYPE) == 0) {
+        asked = ImportType::Text;
     } else {
-        JS_ThrowTypeError(ctx, "module '%s': unsupported import type '%s' (known: \"%s\" or \"%s\")", name, text,
-                          BYTES_TYPE, MODEL_TYPE);
+        JS_ThrowTypeError(ctx, "module '%s': unsupported import type '%s' (known: \"%s\", \"%s\" or \"%s\")", name,
+                          text, BYTES_TYPE, MODEL_TYPE, TEXT_TYPE);
     }
 
     JS_FreeCString(ctx, text);
@@ -145,8 +149,9 @@ void keepBytes(JSRuntime *, void *, void *) {
 }
 
 /**
- * Init function of a module of bytes (JS_NewCModule), run when it is
- * evaluated: its private value, the array, becomes its 'default' export.
+ * Init function of a module of bytes or of text (JS_NewCModule), run when it
+ * is evaluated: its private value, the array or the string, becomes its
+ * 'default' export.
  */
 int initBytesModule(JSContext *ctx, JSModuleDef *module) {
     JSValue array = JS_GetModulePrivateValue(ctx, module);
@@ -154,29 +159,58 @@ int initBytesModule(JSContext *ctx, JSModuleDef *module) {
 }
 
 /**
- * A module imported as bytes or as a model ('type'): the entry
+ * The name of an import type in a message.
+ */
+const char *typeName(ImportType type) {
+    switch (type) {
+        case ImportType::Model: {
+            return MODEL_TYPE;
+        }
+        case ImportType::Text: {
+            return TEXT_TYPE;
+        }
+        default: {
+            return BYTES_TYPE;
+        }
+    }
+}
+
+/**
+ * The module of a file found at 'data' ('size' bytes, never freed): its
+ * text as a string for an import of text, else an array over its bytes.
+ */
+JSModuleDef *fileModule(JSContext *ctx, const char *name, const uint8_t *data, size_t size, ImportType type) {
+    if (type == ImportType::Text) {
+        return newTextModule(ctx, name, (const char *)data, size);
+    }
+
+    // the engine takes the bytes of a buffer as writable: they are
+    // read-only all the same (see newBytesModule), hence the cast
+    return newBytesModule(ctx, name, (uint8_t *)data, size, nullptr);
+}
+
+/**
+ * A module imported as bytes, as a model or as text ('type'): the entry
  * "bytes/<name>" of the package (a model converted already), made into an
- * array where it lies (on a device, in flash: nothing copied into RAM), else
- * a file embedded in the executable (the desktop tool's standard library),
- * else the hooks' loader for bytes (the host tool: the file on disk).
- * nullptr with a pending ReferenceError when found nowhere.
+ * array where it lies (on a device, in flash: nothing copied into RAM) or a
+ * string, else a file embedded in the executable (the desktop tool's
+ * standard library), else the hooks' loader for bytes (the host tool: the
+ * file on disk). nullptr with a pending ReferenceError when found nowhere.
  */
 JSModuleDef *loadBytesModule(JSContext *ctx, const Session *session, const char *name, ImportType type) {
-    // the file in the package; the array is not a script: the debugger is
-    // not told
+    // the file in the package; it is not a script: the debugger is not
+    // told
     if (session->package != nullptr) {
         const package::Entry *entry = findModuleEntry(session->package, BYTES_PREFIX, name, "");
         if (entry != nullptr) {
-            // the engine takes the bytes of a buffer as writable: they are
-            // read-only all the same (see newBytesModule), hence the cast
-            return newBytesModule(ctx, name, (uint8_t *)entry->data, entry->size, nullptr);
+            return fileModule(ctx, name, entry->data, entry->size, type);
         }
     }
 
-    // then a file embedded in the executable, where it lies (same cast)
+    // then a file embedded in the executable, where it lies
     const EmbeddedBytes *embedded = findEmbeddedBytes(name);
     if (embedded != nullptr) {
-        return newBytesModule(ctx, name, (uint8_t *)embedded->data, embedded->size, nullptr);
+        return fileModule(ctx, name, embedded->data, embedded->size, type);
     }
 
     // then the extra loader of the hooks, for bytes (a model is only ever
@@ -187,7 +221,7 @@ JSModuleDef *loadBytesModule(JSContext *ctx, const Session *session, const char 
     }
 
     // found nowhere
-    JS_ThrowReferenceError(ctx, "could not load the %s '%s'", type == ImportType::Model ? "model" : "bytes", name);
+    JS_ThrowReferenceError(ctx, "could not load the %s '%s'", typeName(type), name);
     return nullptr;
 }
 
@@ -248,7 +282,8 @@ JSModuleDef *loadModule(JSContext *ctx, const char *name, void *opaque, JSValueC
         return nullptr;
     }
 
-    if (type == ImportType::Bytes || type == ImportType::Model) {
+    bool isFile = type == ImportType::Bytes || type == ImportType::Model || type == ImportType::Text;
+    if (isFile) {
         return loadBytesModule(ctx, session, name, type);
     }
 
@@ -654,6 +689,29 @@ JSModuleDef *newBytesModule(JSContext *ctx, const char *name, uint8_t *data, siz
 
     // the module keeps the array (and through it, the bytes)
     JS_SetModulePrivateValue(ctx, module, array);
+    return module;
+}
+
+/**
+ * Creates the module of an import of text: 'default' is the string of its
+ * 'size' bytes of UTF-8 at 'text' (copied into the string).
+ */
+JSModuleDef *newTextModule(JSContext *ctx, const char *name, const char *text, size_t size) {
+    JSValue string = JS_NewStringLen(ctx, text, size);
+    if (JS_IsException(string)) {
+        return nullptr;
+    }
+
+    // the module: 'default' is its only export, set from the string kept as
+    // its private value when it is evaluated (initBytesModule)
+    JSModuleDef *module = JS_NewCModule(ctx, name, &initBytesModule);
+    bool made = module != nullptr && JS_AddModuleExport(ctx, module, "default") == 0;
+    if (!made) {
+        JS_FreeValue(ctx, string);
+        return nullptr;
+    }
+
+    JS_SetModulePrivateValue(ctx, module, string);
     return module;
 }
 

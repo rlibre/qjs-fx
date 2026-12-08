@@ -45,6 +45,12 @@
 // reads. A library made by another compiler is not refused: it holds its
 // sources, so its modules are compiled again (a note says so).
 //
+// The package appended to an executable (qjsfx build --executable,
+// buildForExecutable()) has neither debug/ nor src/, and its manifest's
+// scripts no 'debug' nor 'source' (user, 2026-12-08): only the debugger
+// reads them, and the player has none; the sources stay out of the game
+// given away. It is not written as a .qjspkg.
+//
 // Identifiers (those of a script are in qjsfx:compile):
 //   package buildId = first 32 hex digits of sha256 over the scripts' ids,
 //   the main module and the hashes of the files imported as bytes
@@ -319,15 +325,25 @@ function prune(output, name, keep, current) {
 }
 
 /**
- * Builds the package of the project in 'directory'. Returns { file, buildId,
- * scriptCount, size, warnings, notes }:
+ * A script's record of the manifest without its debug sidecar and source
+ * (the package of an executable has neither).
+ */
+function recordWithoutDebug(script) {
+    const { debug, source, ...kept } = script;
+    return kept;
+}
+
+/**
+ * Compiles the project in 'directory' into the bytes of its package, with
+ * the debug sidecars and the sources of its modules or not ('withDebug').
+ * Returns { project, archive, buildId, scriptCount, warnings, notes }:
  *   - 'warnings' has one { file, kind, line, column } per use of eval() or of
  *     the Function constructor in a compiled module (qjsfx:compile,
  *     warningText);
  *   - 'notes' are sentences about what the build did besides compiling (a
  *     library compiled again because another compiler made it).
  */
-export function build(directory) {
+function assemble(directory, withDebug) {
     // a program project (not a library)
     const project = loadProject(directory);
     if (project.modules !== undefined) {
@@ -406,14 +422,15 @@ export function build(directory) {
     const scripts = [];
 
     for (const module of packaged.values()) {
-        scripts.push(module.script);
+        const record = withDebug ? module.script : recordWithoutDebug(module.script);
+        scripts.push(record);
 
-        // its bytecode, sidecar and source
-        const moduleEntries = [
-            { name: module.script.bytecode, data: module.bytecode },
-            { name: module.script.debug, data: encodeText(JSON.stringify(module.sidecar, null, 1)) },
-            { name: module.script.source, data: encodeText(module.source) },
-        ];
+        // its bytecode; its sidecar and source for the debugger
+        const moduleEntries = [{ name: module.script.bytecode, data: module.bytecode }];
+        if (withDebug) {
+            moduleEntries.push({ name: module.script.debug, data: encodeText(JSON.stringify(module.sidecar, null, 1)) });
+            moduleEntries.push({ name: module.script.source, data: encodeText(module.source) });
+        }
 
         for (const entry of moduleEntries) {
             if (entryNames.has(entry.name)) {
@@ -490,13 +507,43 @@ export function build(directory) {
     };
     entries.unshift({ name: "manifest.json", data: encodeText(JSON.stringify(manifest, null, 1)) });
 
-    // write the archive, named by the build id, then remove the oldest packages
+    const archive = writeZip(entries);
+    return { project, archive, buildId, scriptCount: scripts.length, warnings, notes };
+}
+
+/**
+ * Builds the package of the project in 'directory', with what the debugger
+ * reads, into its output folder (the oldest packages removed). Returns
+ * { file, buildId, scriptCount, size, warnings, notes } ('warnings' and
+ * 'notes' as assemble() gives them).
+ */
+export function build(directory) {
+    const assembled = assemble(directory, true);
+    const { project, archive, buildId } = assembled;
+
+    // written, named by the build id, then the oldest packages removed
     const output = join(directory, project.output);
     fs.mkdirSync(output, { recursive: true });
     const file = join(output, `${project.name}-${buildId.slice(0, 12)}.qjspkg`);
-    const archive = writeZip(entries);
     fs.writeFileSync(file, archive);
     prune(output, project.name, project.keep, file);
 
-    return { file, buildId, scriptCount: scripts.length, size: archive.length, warnings, notes };
+    return {
+        file,
+        buildId,
+        scriptCount: assembled.scriptCount,
+        size: archive.length,
+        warnings: assembled.warnings,
+        notes: assembled.notes,
+    };
+}
+
+/**
+ * The package of the project in 'directory' for an executable: without
+ * debug sidecars nor sources, in memory only (no .qjspkg written). Returns
+ * { project, archive, buildId, scriptCount, warnings, notes } (see
+ * assemble()).
+ */
+export function buildForExecutable(directory) {
+    return assemble(directory, false);
 }

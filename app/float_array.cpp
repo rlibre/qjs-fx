@@ -9,33 +9,36 @@
 
 namespace {
 
+// The kinds of typed arrays (JSTypedArrayEnum: FLOAT64 is the last).
+constexpr int TYPED_ARRAY_KINDS = JS_TYPED_ARRAY_FLOAT64 + 1;
+
 /**
- * The class id of Float32Array, learned once from an array the engine makes
- * (the engine's class ids are not public).
+ * The class id of the typed arrays of the kind 'type', learned once from an
+ * array the engine makes (the engine's class ids are not public).
  */
-JSClassID float32ArrayClass(JSContext *ctx) {
-    static JSClassID classId = 0;
-    if (classId != 0) {
-        return classId;
+JSClassID typedArrayClass(JSContext *ctx, JSTypedArrayEnum type) {
+    static JSClassID classIds[TYPED_ARRAY_KINDS] = {};
+    if (classIds[type] != 0) {
+        return classIds[type];
     }
 
-    // new Float32Array(0) (JS_NewTypedArray reads three arguments)
+    // an empty array of that kind (JS_NewTypedArray reads three arguments)
     JSValue arguments[3] = { JS_NewInt32(ctx, 0), JS_UNDEFINED, JS_UNDEFINED };
-    JSValue array = JS_NewTypedArray(ctx, 3, arguments, JS_TYPED_ARRAY_FLOAT32);
-    classId = JS_GetClassID(array);
+    JSValue array = JS_NewTypedArray(ctx, 3, arguments, type);
+    classIds[type] = JS_GetClassID(array);
     JS_FreeValue(ctx, array);
-    return classId;
+    return classIds[type];
 }
 
 } // namespace
 
 /**
- * The floats of a Float32Array, checked by its class and its length.
+ * The elements of a typed array of one kind, checked by its class.
  */
-float *floatsOf(const js::Value *value, int count) {
+bool typedArrayOf(const js::Value *value, JSTypedArrayEnum type, void **data, size_t *count) {
     JSContext *ctx = value->context();
-    if (JS_GetClassID(value->get()) != float32ArrayClass(ctx)) {
-        return nullptr;
+    if (JS_GetClassID(value->get()) != typedArrayClass(ctx, type)) {
+        return false;
     }
 
     // its slice of its ArrayBuffer (the array keeps the buffer alive)
@@ -47,7 +50,23 @@ float *floatsOf(const js::Value *value, int count) {
     uint8_t *base = JS_GetArrayBuffer(ctx, &size, buffer);
     JS_FreeValue(ctx, buffer);
 
-    bool large = base != nullptr && length >= (size_t)count * sizeof(float);
-    return large ? (float *)(base + offset) : nullptr;
+    // a detached buffer has no bytes
+    if (base == nullptr || elementSize == 0) {
+        return false;
+    }
+
+    *data = base + offset;
+    *count = length / elementSize;
+    return true;
 }
 
+/**
+ * The floats of a Float32Array, checked by its class and its length.
+ */
+float *floatsOf(const js::Value *value, int count) {
+    void *data = nullptr;
+    size_t length = 0;
+    bool isFloats = typedArrayOf(value, JS_TYPED_ARRAY_FLOAT32, &data, &length);
+    bool large = isFloats && length >= (size_t)count;
+    return large ? (float *)data : nullptr;
+}

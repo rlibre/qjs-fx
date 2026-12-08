@@ -14,9 +14,11 @@
 #include "gradient.h"
 #include "jsbind.h"
 #include "matrix.h"
+#include "memory.h"
 #include "model.h"
 #include "modules.h"
 #include "png_image.h"
+#include "shader.h"
 
 namespace {
 
@@ -26,7 +28,72 @@ GraphicsContext context = {};
 // The ambient part of g.light() when not given (as defaultScene()).
 constexpr double DEFAULT_AMBIENT = 0.35;
 
+// A replacement of pixels (image.replacePixels) waiting for the next frame
+// built: asked at any time (load(), an event, after an await), when the
+// frame the JS thread would write may still be drawn; buildFrame() hands the
+// waiting ones to the frame it begins (flushImageReplacements).
+struct PendingReplacement {
+    ::Image           *image;          // borrowed: its JS object drops its replacements before retiring it
+    int                x;              // the rectangle replaced, pixels
+    int                y;
+    int                width;
+    int                height;
+    uint32_t          *pixels;         // width x height, RGBA8 premultiplied; memory::allocate'd, owned
+};
+
+// The replacements waiting, in the order they were asked (JS thread).
+PendingReplacement *pendingReplacements = nullptr;   // memory::allocate'd; pendingRoom of them
+int                 pendingCount = 0;
+int                 pendingRoom = 0;
+
 } // namespace
+
+/**
+ * Adds a replacement to those waiting for the next frame (owns 'pixels').
+ */
+static void addPendingReplacement(::Image *image, int x, int y, int width, int height, uint32_t *pixels) {
+    if (pendingCount == pendingRoom) {
+        pendingRoom = pendingRoom == 0 ? 8 : pendingRoom * 2;
+        size_t bytes = (size_t)pendingRoom * sizeof(PendingReplacement);
+        pendingReplacements = (PendingReplacement *)memory::reallocate(pendingReplacements, bytes);
+    }
+
+    pendingReplacements[pendingCount] = { image, x, y, width, height, pixels };
+    pendingCount++;
+}
+
+/**
+ * Drops the replacements of 'image' still waiting (its JS object goes: the
+ * image is retired, no later frame may copy to it).
+ */
+static void dropPendingReplacements(::Image *image) {
+    int kept = 0;
+
+    for (int i = 0; i < pendingCount; i++) {
+        PendingReplacement *pending = &pendingReplacements[i];
+        if (pending->image == image) {
+            memory::release(pending->pixels);
+            continue;
+        }
+
+        pendingReplacements[kept] = *pending;
+        kept++;
+    }
+
+    pendingCount = kept;
+}
+
+/**
+ * 'count' pixels of RGBA bytes (not premultiplied) into 'out', premultiplied
+ * by their alpha (the pixels of an Image).
+ */
+static void premultiplyPixels(const uint8_t *rgba, size_t count, uint32_t *out) {
+    for (size_t i = 0; i < count; i++) {
+        const uint8_t *pixel = rgba + i * 4;
+        float alpha = (float)pixel[3] / 255.0f;
+        out[i] = premultipliedColor(pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f, alpha);
+    }
+}
 
 /**
  * The retirer of the pages of a closed font and of the ramps of gradients:
@@ -76,9 +143,139 @@ static bool colorOf(const js::Value *value, float *color, const char *function) 
     return true;
 }
 
+/**
+ * The indices of g.triangles from 'value' into 'mesh' (a Uint16Array or a
+ * Uint32Array, three a triangle, each naming one of its vertices); false
+ * after a TypeError or a RangeError.
+ */
+static bool meshIndicesOf(const js::Value *value, TriangleMesh *mesh) {
+    // 16 or 32 bits
+    void *data = nullptr;
+    size_t count = 0;
+    bool isShort = typedArrayOf(value, JS_TYPED_ARRAY_UINT16, &data, &count);
+    bool isLong = !isShort && typedArrayOf(value, JS_TYPED_ARRAY_UINT32, &data, &count);
+    if (!isShort && !isLong) {
+        (void)js::fail<js::TypeError>("g.triangles: the indices must be a Uint16Array or a Uint32Array");
+        return false;
+    }
+
+    if (count % 3 != 0) {
+        (void)js::fail<js::RangeError>("g.triangles: the indices must be 3 a triangle (%lu given)", (unsigned long)count);
+        return false;
+    }
+
+    mesh->shortIndices = isShort ? (const uint16_t *)data : nullptr;
+    mesh->longIndices = isLong ? (const uint32_t *)data : nullptr;
+    mesh->indexCount = (int)count;
+
+    // each one names a vertex
+    for (int i = 0; i < mesh->indexCount; i++) {
+        uint32_t index = isShort ? mesh->shortIndices[i] : mesh->longIndices[i];
+        if (index >= (uint32_t)mesh->vertexCount) {
+            (void)js::fail<js::RangeError>("g.triangles: index %lu names no vertex (%d of them)", (unsigned long)index,
+                                           mesh->vertexCount);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The mesh of g.triangles(positions, colors, indices) into 'mesh': the
+ * positions a Float32Array (x, y a vertex); the colors, absent or null, or a
+ * Float32Array (r, g, b, a a vertex); the indices, absent or null, or see
+ * meshIndicesOf (without them: three vertices a triangle). False after a
+ * TypeError or a RangeError.
+ */
+static bool meshOf(const js::Value *positions, const js::Optional<js::Value> *colors,
+                   const js::Optional<js::Value> *indices, TriangleMesh *mesh) {
+    memset(mesh, 0, sizeof(*mesh));
+
+    // the positions, two numbers a vertex
+    void *data = nullptr;
+    size_t count = 0;
+    if (!typedArrayOf(positions, JS_TYPED_ARRAY_FLOAT32, &data, &count)) {
+        (void)js::fail<js::TypeError>("g.triangles: the positions must be a Float32Array");
+        return false;
+    }
+
+    if (count % 2 != 0) {
+        (void)js::fail<js::RangeError>("g.triangles: the positions must be x, y a vertex (%lu numbers given)",
+                                       (unsigned long)count);
+        return false;
+    }
+
+    mesh->positions = (const float *)data;
+    mesh->vertexCount = (int)(count / 2);
+
+    // the colors, four numbers a vertex, if given
+    bool hasColors = colors->has() && !JS_IsNull(colors->value().get());
+    if (hasColors) {
+        if (!typedArrayOf(&colors->value(), JS_TYPED_ARRAY_FLOAT32, &data, &count)) {
+            (void)js::fail<js::TypeError>("g.triangles: the colors must be a Float32Array");
+            return false;
+        }
+
+        if (count != (size_t)mesh->vertexCount * 4) {
+            (void)js::fail<js::RangeError>("g.triangles: %d vertices need %d colors' numbers (r, g, b, a), not %lu",
+                                           mesh->vertexCount, mesh->vertexCount * 4, (unsigned long)count);
+            return false;
+        }
+
+        mesh->colors = (const float *)data;
+    }
+
+    // the indices, if given; else the vertices three by three
+    bool hasIndices = indices->has() && !JS_IsNull(indices->value().get());
+    if (hasIndices) {
+        return meshIndicesOf(&indices->value(), mesh);
+    }
+
+    if (mesh->vertexCount % 3 != 0) {
+        (void)js::fail<js::RangeError>("g.triangles: without indices, the vertices go 3 a triangle (%d given)",
+                                       mesh->vertexCount);
+        return false;
+    }
+
+    return true;
+}
+
 // The JS classes, in their own namespace: their JS names (Image, Font,
 // Model) are those of the C++ classes, which would clash with graphics/'s.
 namespace api {
+
+// The modes of g.blend(mode), by their JS names.
+JS_ENUM(Blend, alpha, add, multiply);
+
+/**
+ * The renderer's blend mode of a mode of g.blend().
+ */
+static BlendMode blendModeOf(Blend blend) {
+    switch (blend) {
+        case Blend::alpha: {
+            return BlendMode::Alpha;
+        }
+        case Blend::add: {
+            return BlendMode::Add;
+        }
+        case Blend::multiply: {
+            return BlendMode::Multiply;
+        }
+    }
+
+    return BlendMode::Alpha;
+}
+
+// The rectangle of image.replacePixels(pixels, rect), pixels; a width or
+// a height left out stays -1 (refused: the four are needed).
+struct PixelRect {
+    int                x = 0;
+    int                y = 0;
+    int                width = -1;
+    int                height = -1;
+};
+JS_STRUCT(PixelRect, x, y, width, height);
 
 // An image of the program (JS class Image).
 class Image {
@@ -91,10 +288,51 @@ public:
     JS_EXPORT(height) int height = 0;  // pixels
 
     /**
-     * Retires the image: the render thread frees it once no frame can draw it.
+     * image.replacePixels(pixels, rect?): new pixels (RGBA bytes, not
+     * premultiplied, row by row) for the whole image, or for its rectangle
+     * 'rect' ({ x, y, width, height }); drawn so from the next frame built.
+     * The bytes are copied: the program may change them at once.
+     */
+    JS_EXPORT(replacePixels) void replacePixels(js::Bytes pixels, js::Optional<PixelRect> rect) {
+        // the rectangle: the whole image without one
+        PixelRect area = rect.has() ? rect.value() : PixelRect{ 0, 0, width, height };
+        bool hasSize = area.width > 0 && area.height > 0;
+        bool inside = area.x >= 0 && area.y >= 0 && area.x + area.width <= width && area.y + area.height <= height;
+        if (!hasSize || !inside) {
+            return (void)js::fail<js::RangeError>("replacePixels: the rect must be { x, y, width, height } within the "
+                                                  "image (%d x %d)", width, height);
+        }
+
+        // enough bytes for it
+        size_t count = (size_t)area.width * (size_t)area.height;
+        if (pixels.size() < count * 4) {
+            return (void)js::fail<js::RangeError>("replacePixels: %d x %d pixels need %lu bytes", area.width,
+                                                  area.height, (unsigned long)(count * 4));
+        }
+
+        // premultiplied, into a copy for the frame
+        uint32_t *copy = (uint32_t *)memory::allocate(count * sizeof(uint32_t));
+        premultiplyPixels(pixels.data(), count, copy);
+
+        // into the image's pixels too, row by row (a texture made later
+        // starts from them)
+        for (int row = 0; row < area.height; row++) {
+            uint32_t *target = image->pixels + (size_t)(area.y + row) * (size_t)width + (size_t)area.x;
+            const uint32_t *source = copy + (size_t)row * (size_t)area.width;
+            memcpy(target, source, (size_t)area.width * sizeof(uint32_t));
+        }
+
+        // then waiting for the next frame
+        addPendingReplacement(image, area.x, area.y, area.width, area.height, copy);
+    }
+
+    /**
+     * Retires the image (its replacements still waiting dropped): the render
+     * thread frees it once no frame can draw it.
      */
     ~Image() {
         if (image != nullptr) {
+            dropPendingReplacements(image);
             retireImage(context.exchange, image);
         }
     }
@@ -186,6 +424,107 @@ public:
         }
     }
 };
+
+// A shader of the program (JS class Shader): newShader.
+class Shader {
+    JS_CLASS(Shader);
+
+public:
+    ::Shader          *shader = nullptr; // owned until retired by the destructor
+
+    /**
+     * Retires the shader: the render thread frees it once no frame draws
+     * with it.
+     */
+    ~Shader() {
+        if (shader != nullptr) {
+            retireShader(context.exchange, shader);
+        }
+    }
+};
+
+/**
+ * The params of g.shader from 'value' (a Float32Array of SHADER_PARAMS_SIZE
+ * numbers at most; absent or null: none) into a new block of the frame
+ * being built, its index in *block; false after a TypeError or a RangeError.
+ */
+static bool shaderParamsOf(const js::Optional<js::Value> *value, int *block) {
+    // none: a block of zeros
+    bool hasParams = value->has() && !JS_IsNull(value->value().get());
+    if (!hasParams) {
+        *block = addShaderParams(context.painter->frame, nullptr, 0);
+        return true;
+    }
+
+    // a Float32Array, not too long
+    void *data = nullptr;
+    size_t count = 0;
+    if (!typedArrayOf(&value->value(), JS_TYPED_ARRAY_FLOAT32, &data, &count)) {
+        (void)js::fail<js::TypeError>("g.shader: the params must be a Float32Array");
+        return false;
+    }
+
+    if (count > (size_t)SHADER_PARAMS_SIZE) {
+        (void)js::fail<js::RangeError>("g.shader: %d params at most (%lu given)", SHADER_PARAMS_SIZE,
+                                       (unsigned long)count);
+        return false;
+    }
+
+    *block = addShaderParams(context.painter->frame, (const float *)data, (int)count);
+    return true;
+}
+
+/**
+ * The images of g.shader from 'value' (an array of SHADER_IMAGE_SLOTS
+ * Images at most, each one or null; absent or null: none) into 'images'
+ * (nullptr where none: white); false after a TypeError or a RangeError.
+ */
+static bool shaderImagesOf(const js::Optional<js::Value> *value, ::Image **images) {
+    for (int slot = 0; slot < SHADER_IMAGE_SLOTS; slot++) {
+        images[slot] = nullptr;
+    }
+
+    // none
+    bool hasImages = value->has() && !JS_IsNull(value->value().get());
+    if (!hasImages) {
+        return true;
+    }
+
+    // an array, not too long
+    JSContext *ctx = value->value().context();
+    JSValueConst array = value->value().get();
+    if (!JS_IsArray(ctx, array)) {
+        (void)js::fail<js::TypeError>("g.shader: the images must be an array of Images");
+        return false;
+    }
+
+    int64_t length = 0;
+    JSValue lengthValue = JS_GetPropertyStr(ctx, array, "length");
+    JS_ToInt64(ctx, &length, lengthValue);
+    JS_FreeValue(ctx, lengthValue);
+    if (length > SHADER_IMAGE_SLOTS) {
+        (void)js::fail<js::RangeError>("g.shader: %d images at most (%lld given)", SHADER_IMAGE_SLOTS,
+                                       (long long)length);
+        return false;
+    }
+
+    // each one an Image, or null for white
+    for (int slot = 0; slot < (int)length; slot++) {
+        JSValue item = JS_GetPropertyUint32(ctx, array, (uint32_t)slot);
+        bool isEmpty = JS_IsNull(item) || JS_IsUndefined(item);
+        Image *image = nullptr;
+        js::detail::Where where = { "g.shader", 3, nullptr };
+        bool converted = isEmpty || js::Convert<Image *>::from(ctx, item, image, where);
+        JS_FreeValue(ctx, item);
+        if (!converted) {
+            return false;
+        }
+
+        images[slot] = image != nullptr ? image->image : nullptr;
+    }
+
+    return true;
+}
 
 // The drawing object given to draw(g) (JS class Graphics).
 class Graphics {
@@ -289,6 +628,19 @@ public:
         double turn = angle.has() ? angle.value() : 0.0;
         double size = factor.has() ? factor.value() : 1.0;
         drawImage(context.painter, image->image, (float)x, (float)y, (float)turn, (float)size);
+    }
+
+    /**
+     * g.triangles(positions, colors?, indices?): triangles of the program's
+     * vertices (user, 2026-12-08), see meshOf; each vertex of its color
+     * times the current one.
+     */
+    JS_EXPORT(triangles) void triangles(js::Value positions, js::Optional<js::Value> colors,
+                                        js::Optional<js::Value> indices) {
+        TriangleMesh mesh;
+        if (meshOf(&positions, &colors, &indices, &mesh)) {
+            drawTriangles(context.painter, &mesh);
+        }
     }
 
     /**
@@ -402,19 +754,61 @@ public:
     }
 
     /**
-     * g.push(): saves the transform.
+     * g.blend(mode): how what follows mixes with what is under it: "alpha"
+     * (it covers it, the mode of each frame at its start), "add" (it adds
+     * to it: light), "multiply" (it multiplies it: a tinted glass).
+     */
+    JS_EXPORT(blend) void blend(Blend mode) {
+        setBlend(context.painter, blendModeOf(mode));
+    }
+
+    /**
+     * g.shader(shader, params?, images?): draws what follows with a shader
+     * of the program (null: the renderer's own), given 'params' (a
+     * Float32Array of 64 numbers at most) and 'images' (an array of 3
+     * Images at most), until the next call, a pop() or the next frame.
+     */
+    JS_EXPORT(shader) void shader(js::Value shader, js::Optional<js::Value> params,
+                                  js::Optional<js::Value> images) {
+        // null: the renderer's own shader
+        if (JS_IsNull(shader.get()) || JS_IsUndefined(shader.get())) {
+            setShader(context.painter, ShaderUse{ nullptr, -1, {} });
+            return;
+        }
+
+        // a Shader of the module, its images and its params
+        Shader *chosen = nullptr;
+        js::detail::Where where = { "g.shader", 1, nullptr };
+        if (!js::Convert<Shader *>::from(shader.context(), shader.get(), chosen, where)) {
+            return;
+        }
+
+        ShaderUse use = { chosen->shader, -1, {} };
+        if (!shaderImagesOf(&images, use.images)) {
+            return;
+        }
+
+        if (!shaderParamsOf(&params, &use.params)) {
+            return;
+        }
+
+        setShader(context.painter, use);
+    }
+
+    /**
+     * g.push(): saves the transform, the blend mode and the shader.
      */
     JS_EXPORT(push) void push() {
-        if (!pushTransform(context.painter)) {
+        if (!pushState(context.painter)) {
             return (void)js::fail<js::RangeError>("push: more than %d transforms saved", TRANSFORM_STACK);
         }
     }
 
     /**
-     * g.pop(): restores the last transform saved.
+     * g.pop(): restores the last transform, blend mode and shader saved.
      */
     JS_EXPORT(pop) void pop() {
-        if (!popTransform(context.painter)) {
+        if (!popState(context.painter)) {
             return (void)js::fail<js::RangeError>("pop: no transform saved");
         }
     }
@@ -500,13 +894,7 @@ js::Value newImageFromPixels(int width, int height, js::Optional<js::Bytes> pixe
 
     // the bytes premultiplied by their alpha
     if (pixels.has()) {
-        const uint8_t *bytes = pixels.value().data();
-
-        for (size_t i = 0; i < (size_t)width * (size_t)height; i++) {
-            const uint8_t *rgba = bytes + i * 4;
-            float alpha = (float)rgba[3] / 255.0f;
-            image->pixels[i] = premultipliedColor(rgba[0] / 255.0f, rgba[1] / 255.0f, rgba[2] / 255.0f, alpha);
-        }
+        premultiplyPixels(pixels.value().data(), (size_t)width * (size_t)height, image->pixels);
     }
 
     created.object->image = image;
@@ -636,6 +1024,30 @@ js::Value newFontFunction(js::Value file, int size) {
 }
 
 /**
+ * newShader(code): a shader of the program, its WGSL 'code' with an
+ * effect(color, uv, pixel) function (graphics/shader.h); a SyntaxError with
+ * the compiler's message when it does not compile.
+ */
+js::Value newShaderFunction(js::Str code) {
+    // compiled now (the message names the lines of 'code')
+    char error[2048];
+    ::Shader *shader = newShader(context.device, code.data(), error, sizeof(error));
+    if (shader == nullptr) {
+        return js::fail<js::SyntaxError>("newShader: %s", error);
+    }
+
+    // its JS object
+    js::Created<api::Shader> created = js::create<api::Shader>();
+    if (created.object == nullptr) {
+        retireShader(context.exchange, shader);
+        return js::Value();
+    }
+
+    created.object->shader = shader;
+    return created.value;
+}
+
+/**
  * A new Gradient of 'kind' and its geometry (graphics/gradient.h), no stop.
  */
 js::Value makeGradient(float kind, double x1, double y1, double x2, double y2) {
@@ -679,6 +1091,7 @@ JS_MODULE(graphics, module) {
     JS_FUNCTION_AS(module, newImageFunction, "newImage");
     JS_FUNCTION_AS(module, newFontFunction, "newFont");
     JS_FUNCTION_AS(module, newModelFunction, "newModel");
+    JS_FUNCTION_AS(module, newShaderFunction, "newShader");
     JS_FUNCTION_AS(module, newLinearGradientFunction, "newLinearGradient");
     JS_FUNCTION_AS(module, newRadialGradientFunction, "newRadialGradient");
     JS_FUNCTION_AS(module, newConicGradientFunction, "newConicGradient");
@@ -686,6 +1099,7 @@ JS_MODULE(graphics, module) {
     JS_ADD_CLASS(module, api::Gradient);
     JS_ADD_CLASS(module, api::Font);
     JS_ADD_CLASS(module, api::Model);
+    JS_ADD_CLASS(module, api::Shader);
     JS_ADD_CLASS(module, api::Graphics);
 }
 
@@ -694,6 +1108,19 @@ JS_MODULE(graphics, module) {
  */
 void setGraphicsContext(const GraphicsContext *graphicsContext) {
     context = *graphicsContext;
+}
+
+/**
+ * Hands the replacements of pixels waiting to 'frame' (it owns their pixels
+ * from now), in the order they were asked.
+ */
+void flushImageReplacements(Frame *frame) {
+    for (int i = 0; i < pendingCount; i++) {
+        PendingReplacement *pending = &pendingReplacements[i];
+        addUploadCopy(frame, pending->image, pending->x, pending->y, pending->width, pending->height, pending->pixels);
+    }
+
+    pendingCount = 0;
 }
 
 /**

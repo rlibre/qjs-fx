@@ -193,9 +193,9 @@ static bool requestFrame(FrameExchange *exchange, SDL_Window *window, const Rend
 
 /**
  * The window a program asks for: title, resizable, fullscreen on the whole
- * screen (borderless, at its resolution) or the size asked, the vsync
- * (unless --no-vsync forces it off) and the samples per pixel (unless
- * --no-msaa forces 1).
+ * screen (borderless, at its resolution) or the size asked (centered again
+ * on the screen when the size changes), the vsync (unless --no-vsync forces
+ * it off) and the samples per pixel (unless --no-msaa forces 1).
  */
 static void applyWindow(SDL_Window *window, Renderer *renderer, const WindowSettings *settings,
                  const RenderOptions *options) {
@@ -208,8 +208,17 @@ static void applyWindow(SDL_Window *window, Renderer *renderer, const WindowSett
         SDL_SetWindowFullscreenMode(window, nullptr);
         SDL_SetWindowFullscreen(window, true);
     } else {
+        // the size, and the window centered again when it changes (a window
+        // of the same size stays where it is: the user may have moved it)
         SDL_SetWindowFullscreen(window, false);
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+        bool resized = width != settings->width || height != settings->height;
         SDL_SetWindowSize(window, settings->width, settings->height);
+        if (resized) {
+            SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+        }
     }
 
     // the vsync, when the command line does not force it off

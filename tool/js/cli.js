@@ -14,7 +14,7 @@
 import * as fs from "sys/fs";
 import { join } from "stdlib/path";
 import { qjsfxVersion } from "sys/compiler";
-import { build } from "qjsfx:build";
+import { build, buildForExecutable } from "qjsfx:build";
 import { warningText } from "qjsfx:compile";
 import { makeLibrary } from "qjsfx:library";
 import { loadProject } from "qjsfx:project";
@@ -34,8 +34,9 @@ const HELP = `usage: qjsfx <command> [arguments]
 commands:
   build [directory] [--executable]     compile the project (qjsfx.json) into a .qjspkg,
                                        which qjsfx-run runs: qjsfx-run <package.qjspkg>;
-                                       --executable: also the game as ONE executable
-                                       file, build/<name>[.exe] in the project;
+                                       --executable: the game as ONE executable file
+                                       instead, build/<name>[.exe] in the project
+                                       (no .qjspkg, no debug information nor sources);
                                        first writes the typings of the API for VS Code
                                        (.qjsfx/types, and a jsconfig.json if none)
   mklib [directory] [--output <file>]  compile a library project into a .qjslib
@@ -153,7 +154,20 @@ function writeProjectTypings(directory) {
 }
 
 /**
- * qjsfx build: the package of the project.
+ * Says the warnings and the notes of a build (build(), buildForExecutable()).
+ */
+function reportBuild(result) {
+    printWarnings(result.warnings);
+
+    for (const note of result.notes) {
+        status(note);
+    }
+}
+
+/**
+ * qjsfx build: the package of the project; with --executable the game as
+ * one executable instead (its package, without debug information nor
+ * sources, appended to the player; no .qjspkg written).
  */
 function buildCommand(args) {
     const { options, positional } = parseArguments(args, { flags: ["executable"] });
@@ -161,26 +175,25 @@ function buildCommand(args) {
         throw new Error("usage: qjsfx build [directory] [--executable]");
     }
 
-    // the typings, then the package
+    // the typings first
     const directory = positional[0] ?? ".";
     writeProjectTypings(directory);
-    const result = build(directory);
-    printWarnings(result.warnings);
 
-    for (const note of result.notes) {
-        status(note);
+    // the executable, if asked
+    if (options.executable) {
+        const result = buildForExecutable(directory);
+        reportBuild(result);
+        const executable = makeExecutable(result.project, result.archive);
+        console.log(`built ${executable.file}`);
+        console.log(`  ${result.scriptCount} module(s), ${executable.size} bytes, build ${result.buildId.slice(0, 12)}`);
+        return 0;
     }
 
+    // else the package
+    const result = build(directory);
+    reportBuild(result);
     console.log(`built ${result.file}`);
     console.log(`  ${result.scriptCount} module(s), ${result.size} bytes, build ${result.buildId.slice(0, 12)}`);
-
-    // then the executable, if asked
-    if (options.executable) {
-        const executable = makeExecutable(loadProject(directory), result.file);
-        console.log(`built ${executable.file}`);
-        console.log(`  ${executable.size} bytes`);
-    }
-
     return 0;
 }
 
@@ -207,12 +220,7 @@ function mklibCommand(args) {
 function buildProject(directory) {
     writeProjectTypings(directory);
     const result = build(directory);
-    printWarnings(result.warnings);
-
-    for (const note of result.notes) {
-        status(note);
-    }
-
+    reportBuild(result);
     status(`built ${result.file}`);
     return { project: loadProject(directory), file: result.file };
 }

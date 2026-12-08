@@ -1063,6 +1063,7 @@ struct Convert<T *, typename meta::EnableIf<detail::IsBoundClass<T>::value>::Typ
     friend constexpr bool jsIsBoundClass(Name *) { return true; }                   \
     using JsSelf = Name;                                                            \
     static constexpr const char *jsClassName = #Name;                               \
+    static void jsRegister(::js::detail::NoSlot, ::js::detail::ClassBuilder<Name> &) {} \
     static constexpr int jsCounterBase = __COUNTER__
 
 /**

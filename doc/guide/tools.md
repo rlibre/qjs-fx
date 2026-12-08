@@ -10,7 +10,7 @@ qjsfx <command> [arguments]
 
 | Command | What it does |
 |---|---|
-| `build [directory] [--executable]` | compiles the project into a `.qjspkg` package; with `--executable`, also makes the game into one executable file |
+| `build [directory] [--executable]` | compiles the project into a `.qjspkg` package; with `--executable`, makes the game into one executable file instead (no package, no debug information nor sources) |
 | `mklib [directory] [--output <file>]` | compiles a library project into a `.qjslib` library |
 | `run [directory] [--agent-port <port>]` | builds the project, sends it to a running `qjsfx-run` and runs it there, showing its output until it ends |
 | `debug [directory] [--agent-port <port>] [--port <port>] [--restart]` | like `run`, then serves the debugger to VS Code |
@@ -46,9 +46,11 @@ The build id covers everything that changes the program: the compiled modules, t
 qjsfx build mygame --executable
 ```
 
-Builds the package, then makes the game into **one executable file**: `build/<name>` in the project (`build/<name>.exe` on Windows). It is a copy of the player (`qjsfx-player`, next to the tool) with the package appended; it needs no other file.
+Makes the game into **one executable file** instead of a package: `build/<name>` in the project (`build/<name>.exe` on Windows). It is a copy of the player (`qjsfx-player`, next to the tool) with the package of the game appended; it needs no other file. That package holds only what the player runs (bytecode, the names of the engine, the imported files): no debug information and no sources, so the JavaScript of the game cannot be read back from the executable. No `.qjspkg` is written; build without `--executable` to run or debug the game with `qjsfx-run`.
 
 The executable runs its program once and ends with its exit code; closing the window ends it. It has no options: every argument of its command line goes to the program (`process.argv` is the path of the executable, then the arguments). The `desktop` section of `qjsfx.json` applies, `${executableFolder}` being the folder of the executable. It has no frame rate panel and does not listen for the tool.
+
+The executable, its window and the taskbar show the icon of qjsfx (a "q" and a spark), as `qjsfx-run` does; a game of its own icon is not possible yet.
 
 On Windows the executable is a windowed application: started by a double-click, it opens only the window of the game. Started from a terminal, its output shows in that terminal, but the shell does not wait for it to end; to wait (and see its exit code), use `start /wait` in cmd or append `| Out-Host` in PowerShell. Output redirected to a file or a pipe is kept.
 
@@ -126,6 +128,8 @@ qjsfx-run --allow-read=saves --allow-write=saves mygame/build/packages/mygame-1a
 ```
 
 A wrong command line prints the usage and ends with code 2. Otherwise `qjsfx-run` ends with the exit code of the last program it ran.
+
+The environment variable `WGPU_BACKEND` chooses the back end WebGPU draws with, in `qjsfx-run` and in an executable made by the build: `vulkan` or `dx12`. Without it, wgpu chooses (Vulkan where it works, else Direct3D 12). The back end chosen is printed at start (`back end: ...`). It is meant for trying a back end, not for players.
 
 ### The frame rate panel
 

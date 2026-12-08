@@ -1,0 +1,4 @@
+{
+    "name": "cadence",
+    "window": { "title": "Cadence", "width": 1060, "height": 660, "resizable": true, "msaa": 4 }
+}

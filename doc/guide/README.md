@@ -17,15 +17,15 @@ Besides the standard ECMAScript objects and a few globals (`console`, timers, `T
 
 | Module | What it gives |
 |---|---|
-| `qjsfx/graphics` | images, fonts, gradients, 3D models, and `g`, the drawing object of `draw(g)` |
+| `qjsfx/graphics` | images, fonts, gradients, shaders in WGSL, 3D models, and `g`, the drawing object of `draw(g)` |
 | `qjsfx/input` | the state of the keyboard and the mouse, text input, the cursor, the clipboard |
-| `qjsfx/audio` | sounds (WAV, OGG, MP3, FLAC) and the master volume |
+| `qjsfx/audio` | sounds (WAV, OGG, MP3, FLAC), the master volume, the clock of the mix for sounds in time |
 | `qjsfx/math3d` | 4 x 4 matrices for the camera and the placement of 3D models |
 | `sys/fs`, `sys/crypto` | files (within the permissions of the program), hashes and random bytes |
 | `stdlib/path` | paths, from the standard library |
-| `stdlib/ui` | a user interface in retained mode: pages, boxes, buttons, sliders, lists, text fields, a theme |
+| `stdlib/ui` | a user interface in retained mode: pages, boxes, buttons, sliders, knobs, lists, text fields, gauges, a dark and a light theme |
 
-Images, fonts, sounds and 3D models are imported like modules, with `with { type: "bytes" }` or `with { type: "model" }`, and go into the package.
+Images, fonts, sounds and 3D models are imported like modules, with `with { type: "bytes" }` or `with { type: "model" }`, and text files (a shader in WGSL) with `with { type: "text" }`; they go into the package.
 
 ## Who it is for
 
@@ -36,9 +36,9 @@ qjsfx is for people who want to write small games, demos, tools with a graphical
 - [Getting started](getting-started.md): building qjsfx, creating a first project, building and running it.
 - [The project](project.md): the `qjsfx.json` file in full, importing files, libraries, what the build leaves out.
 - [The program](program.md): the functions the runner calls, their order in a frame, ending a program, errors.
-- [Graphics](graphics.md): drawing in 2D with `g`: shapes, colors, transforms, images, text, gradients, clipping.
+- [Graphics](graphics.md): drawing in 2D with `g`: shapes, colors, blend modes, triangles, transforms, images, text, gradients, clipping, shaders.
 - [Input](input.md): the keyboard, the mouse, the wheel, text input, the cursor and the clipboard.
-- [Audio](audio.md): loading sounds, playing them, voices, volume, pan and pitch.
+- [Audio](audio.md): loading sounds, playing them, voices, volume, pan and pitch, sounds at exact times.
 - [3D](3d.md): models imported from glTF, the camera, the light, the matrices of `qjsfx/math3d`.
 - [User interface](ui.md): `stdlib/ui`, the component library: pages, layout, controls, themes, events.
 - [System](system.md): the globals, `process`, files with `sys/fs`, `sys/crypto`, `stdlib/path`, permissions.
