@@ -88,7 +88,7 @@ struct KernPair {
 struct Font {
     FT_Face            face;           // owned
     FT_Library         library;        // borrowed: opens the SDF face
-    const uint8_t     *data;           // the file, read in place (outlives the font)
+    uint8_t           *data;           // memory::allocate'd copy of the file, owned; FreeType reads it in place
     size_t             dataSize;       // bytes of it
     int                pixelSize;      // pixels per em
     GlyphAtlas         atlas;          // the pages of its bitmap glyphs
@@ -106,10 +106,10 @@ struct Font {
 };
 
 /**
- * Opens the font held in 'data' ('size' bytes of a TTF / OTF file, read in
- * place: they must outlive the font) at 'pixelSize' pixels per em; its
- * glyphs go into pages of its own. nullptr on failure, with a message in
- * 'error' (at most 'errorSize' bytes, always ended).
+ * Opens the font held in 'data' ('size' bytes of a TTF / OTF file, copied:
+ * the caller's bytes need not outlive the call) at 'pixelSize' pixels per
+ * em; its glyphs go into pages of its own. nullptr on failure, with a
+ * message in 'error' (at most 'errorSize' bytes, always ended).
  */
 Font            *openFont(FT_Library library, const uint8_t *data, size_t size, int pixelSize, char *error,
                           size_t errorSize);

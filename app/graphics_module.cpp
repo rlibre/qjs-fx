@@ -105,8 +105,7 @@ class Font {
     JS_CLASS(Font);
 
 public:
-    ::Font            *font = nullptr;   // owned
-    js::Value          file;             // the bytes of the font file, read in place by FreeType: kept alive
+    ::Font            *font = nullptr;   // owned (with its own copy of the file)
 
     JS_EXPORT(lineHeight) double lineHeight = 0;  // from one line to the next, pixels
 
@@ -602,8 +601,8 @@ js::Value newModelFunction(js::Value file) {
 
 /**
  * newFont(bytes, size): the font of a TTF / OTF file given as its bytes, at
- * 'size' pixels per em. FreeType reads the bytes in place: the Font keeps
- * them alive.
+ * 'size' pixels per em. The font keeps a copy of the bytes (FreeType reads
+ * them as long as it lives): the program's buffer may change or go.
  */
 js::Value newFontFunction(js::Value file, int size) {
     // the bytes of the file
@@ -618,7 +617,7 @@ js::Value newFontFunction(js::Value file, int size) {
         return js::fail<js::RangeError>("newFont: the size must be 1 to 1000 pixels");
     }
 
-    // the font, then its JS object, which keeps the bytes
+    // the font (a copy of the bytes), then its JS object
     char error[256];
     ::Font *font = openFont(context.library, bytes.data(), bytes.size(), size, error, sizeof(error));
     if (font == nullptr) {
@@ -632,7 +631,6 @@ js::Value newFontFunction(js::Value file, int size) {
     }
 
     created.object->font = font;
-    created.object->file = file;
     created.object->lineHeight = font->lineHeight;
     return created.value;
 }

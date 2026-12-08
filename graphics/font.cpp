@@ -159,10 +159,17 @@ static bool loadGposKerning(FT_Face face, GposKerning *kerning) {
  */
 Font *openFont(FT_Library library, const uint8_t *data, size_t size, int pixelSize, char *error,
                size_t errorSize) {
-    // the face, read in place, at that size
+    // a copy of the file, which FreeType reads in place as long as the font
+    // lives: the caller's bytes may go (a JS buffer can be transferred or
+    // shrunk while the Font object still lives)
+    uint8_t *copy = (uint8_t *)memory::allocate(size);
+    memcpy(copy, data, size);
+
+    // the face over the copy, at that size
     FT_Face face = nullptr;
-    FT_Error failure = FT_New_Memory_Face(library, data, (FT_Long)size, 0, &face);
+    FT_Error failure = FT_New_Memory_Face(library, copy, (FT_Long)size, 0, &face);
     if (failure != 0) {
+        memory::release(copy);
         snprintf(error, errorSize, "not a font FreeType reads (FreeType error %d)", failure);
         return nullptr;
     }
@@ -173,7 +180,7 @@ Font *openFont(FT_Library library, const uint8_t *data, size_t size, int pixelSi
     memset(font, 0, sizeof(*font));
     font->face = face;
     font->library = library;
-    font->data = data;
+    font->data = copy;
     font->dataSize = size;
     font->pixelSize = pixelSize;
 
@@ -214,13 +221,14 @@ void closeFont(Font *font, ImageRetirer *retire, void *opaque) {
     retireAtlas(&font->atlas, retire, opaque);
     retireAtlas(&font->sdfAtlas, retire, opaque);
 
-    // then the rest
+    // then the rest; the copy of the file once both faces are done with it
     if (font->sdfFace != nullptr) {
         FT_Done_Face(font->sdfFace);
     }
 
     memory::release(font->sdfGlyphs);
     FT_Done_Face(font->face);
+    memory::release(font->data);
     releaseGposKerning(&font->gpos);
     memory::release(font->pairs);
     memory::release(font->glyphs);
