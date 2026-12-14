@@ -1,0 +1,6 @@
+{
+    "name": "plugin-missing",
+    "window": { "width": 160, "height": 120, "title": "test plugin missing" },
+    "plugins": { "test-absent": "1.0" },
+    "desktop": { "permissions": { "plugins": ["test-absent"] } }
+}

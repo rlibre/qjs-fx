@@ -14,10 +14,13 @@
 //
 // The executable is written to <project>/build/<name>[.exe]. Its package
 // has no debug information nor sources, and is not written apart
-// (qjsfx:build buildForExecutable).
+// (qjsfx:build buildForExecutable). The plugins the game declares are copied
+// beside it, into <project>/build/plugins/ (qjsfx:plugins): the player loads
+// them from there.
 import * as fs from "sys/fs";
-import { join, dirname } from "stdlib/path";
+import { join, dirname, basename } from "stdlib/path";
 import { setIcon } from "sys/executable";
+import { pluginLibraryFile, PLUGINS_FOLDER } from "qjsfx:plugins";
 
 const TRAILER_MAGIC = "QJSFXPKG";
 const TRAILER_SIZE = 16;
@@ -40,16 +43,52 @@ export function playerFile() {
 }
 
 /**
+ * The libraries of the plugins 'plugins' declares (name -> version), next to
+ * the tool. Throws an Error naming the first one missing.
+ */
+function pluginLibraries(plugins) {
+    const libraries = Object.keys(plugins).map(name => ({ name, file: pluginLibraryFile(name) }));
+
+    for (const library of libraries) {
+        if (!fs.existsSync(library.file)) {
+            throw new Error(`no plugin '${library.name}' next to the tool (${library.file})`);
+        }
+    }
+
+    return libraries.map(library => library.file);
+}
+
+/**
+ * Copies the libraries 'libraries' into the folder of the plugins of an
+ * executable written in 'folder'.
+ */
+function copyPlugins(libraries, folder) {
+    if (libraries.length === 0) {
+        return;
+    }
+
+    const target = join(folder, PLUGINS_FOLDER);
+    fs.mkdirSync(target, { recursive: true });
+
+    for (const library of libraries) {
+        fs.writeFileSync(join(target, basename(library)), fs.readFileSync(library));
+    }
+}
+
+/**
  * Writes the executable of the project 'project' (loadProject) from the
  * bytes of its package 'packageBytes', with the icon 'icon' (readIcon()'s;
- * null: the player's, qjsfx's). Returns { file, size }.
+ * null: the player's, qjsfx's), and the plugins it declares beside it.
+ * Returns { file, size }.
  */
 export function makeExecutable(project, packageBytes, icon = null) {
-    // the player
+    // the player, and the plugins: all there before anything is written
     const player = playerFile();
     if (!fs.existsSync(player)) {
         throw new Error(`no player next to the tool (${player})`);
     }
+
+    const plugins = pluginLibraries(project.plugins);
 
     // its copy in the build folder of the project, given the game's icon:
     // Windows writes it into the resources of the file, so before the
@@ -77,7 +116,8 @@ export function makeExecutable(project, packageBytes, icon = null) {
     executable.set(packageBytes, playerBytes.length);
     executable.set(trailer, playerBytes.length + packageBytes.length);
 
-    // written over the copy
+    // written over the copy, its plugins beside it
     fs.writeFileSync(file, executable);
+    copyPlugins(plugins, folder);
     return { file, size };
 }

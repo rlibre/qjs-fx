@@ -65,6 +65,23 @@ bool sameText(const char *a, const char *b, size_t length) {
 }
 
 /**
+ * True if 'name' is, whole, one of the items of the list (compared as
+ * sameText does).
+ */
+bool listHasName(const PermissionList *list, const char *name) {
+    size_t length = strlen(name);
+
+    for (int i = 0; i < list->count; i++) {
+        bool sameName = strlen(list->items[i]) == length && sameText(list->items[i], name, length);
+        if (sameName) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * True if the real path 'path' is 'folder' or lies under it.
  */
 bool isUnder(const char *path, const char *folder) {
@@ -128,8 +145,8 @@ bool netEntryCovers(const char *entry, const char *host, int port) {
  */
 Permissions::Permissions()
     : _workingFolder(nullptr), _fileSystem(true), _read{ nullptr, 0, false }, _write{ nullptr, 0, false },
-      _net{ nullptr, 0, false }, _env{ nullptr, 0, false }, _serial{ nullptr, 0, false }, _hint(nullptr),
-      _reserved(nullptr) {
+      _net{ nullptr, 0, false }, _env{ nullptr, 0, false }, _serial{ nullptr, 0, false },
+      _plugins{ nullptr, 0, false }, _camera(false), _hint(nullptr), _reserved(nullptr) {
 }
 
 /**
@@ -144,6 +161,7 @@ Permissions::~Permissions() {
     freeList(&_net);
     freeList(&_env);
     freeList(&_serial);
+    freeList(&_plugins);
 }
 
 /**
@@ -170,6 +188,8 @@ void Permissions::allowEverything() {
     _net.everything = true;
     _env.everything = true;
     _serial.everything = true;
+    _plugins.everything = true;
+    _camera = true;
 }
 
 /**
@@ -236,6 +256,27 @@ void Permissions::allowSerial(const char *port) {
 
     // else that one
     addItem(&_serial, port);
+}
+
+/**
+ * A plugin, or every plugin.
+ */
+void Permissions::allowPlugin(const char *name) {
+    // nullptr: every plugin
+    if (name == nullptr) {
+        _plugins.everything = true;
+        return;
+    }
+
+    // else that one
+    addItem(&_plugins, name);
+}
+
+/**
+ * The cameras.
+ */
+void Permissions::allowCamera() {
+    _camera = true;
 }
 
 /**
@@ -356,16 +397,7 @@ bool Permissions::mayUseEnv(const char *name) const {
     }
 
     // a granted name, whole
-    size_t length = strlen(name);
-
-    for (int i = 0; i < _env.count; i++) {
-        bool sameName = strlen(_env.items[i]) == length && sameText(_env.items[i], name, length);
-        if (sameName) {
-            return true;
-        }
-    }
-
-    return false;
+    return listHasName(&_env, name);
 }
 
 /**
@@ -383,16 +415,27 @@ bool Permissions::mayUseSerial(const char *port) const {
     }
 
     // a granted name, whole
-    size_t length = strlen(port);
+    return listHasName(&_serial, port);
+}
 
-    for (int i = 0; i < _serial.count; i++) {
-        bool sameName = strlen(_serial.items[i]) == length && sameText(_serial.items[i], port, length);
-        if (sameName) {
-            return true;
-        }
+/**
+ * A granted plugin (names compared as the other names).
+ */
+bool Permissions::mayUsePlugin(const char *name) const {
+    // every plugin
+    if (_plugins.everything) {
+        return true;
     }
 
-    return false;
+    // a granted name, whole
+    return listHasName(&_plugins, name);
+}
+
+/**
+ * The cameras granted.
+ */
+bool Permissions::mayUseCamera() const {
+    return _camera;
 }
 
 /**

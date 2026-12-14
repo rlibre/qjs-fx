@@ -21,6 +21,9 @@ Besides the standard ECMAScript objects and a few globals (`console`, timers, `p
 | `qjsfx/input` | the state of the keyboard and the mouse, text input, the cursor, the clipboard |
 | `qjsfx/audio` | sounds (WAV, OGG, MP3, FLAC), the master volume, the clock of the mix for sounds in time |
 | `qjsfx/math3d` | 4 x 4 matrices for the camera and the placement of 3D models |
+| `qjsfx/ndarray` | `NDArray`, arrays of numbers of any dimensions: images, matrices, points |
+| `qjsfx/camera` | the cameras of the computer: listing, opening, reading their frames |
+| `plugin/opencv` | OpenCV 4 (`core`, `imgproc`), with the API of its module for Python; a plugin |
 | `sys/fs`, `sys/crypto` | files (within the permissions of the program), hashes and random bytes |
 | `sys/info` | what the machine is: system, processor, memory, GPU and its back end, present mode, build |
 | `stdlib/path` | paths, from the standard library |
@@ -43,6 +46,10 @@ qjsfx is for people who want to write small games, demos, tools with a graphical
 - [3D](3d.md): models imported from glTF, the camera, the light, the matrices of `qjsfx/math3d`.
 - [User interface](ui.md): `stdlib/ui`, the component library: pages, layout, controls, themes, events.
 - [System](system.md): the globals, `process`, `performance`, files with `sys/fs`, `sys/crypto`, `sys/info`, `stdlib/path`, permissions.
+- [NDArray](ndarray.md): arrays of numbers of any dimensions, views on regions and channels, images drawn from them.
+- [Camera](camera.md): listing and opening the cameras, reading the latest frame, the state of a camera, its measures.
+- [OpenCV](opencv.md): the plugin `opencv`, its API taken from OpenCV for Python, arrays in and out, colors, errors.
+- [Plugins](plugins.md): native modules outside the engine (`plugin/...`): declaring and granting them, versions, the folder `plugins/`, executables.
 - [Tools](tools.md): the `qjsfx` command line, the options of `qjsfx-run`, the frame rate panel, debugging in VS Code, the typings.
 - [Benchmarks](benchmarks.md): the scenarios of `examples/bench`, running a campaign, the metrics, the limits of the measures.
 

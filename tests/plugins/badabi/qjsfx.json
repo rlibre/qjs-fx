@@ -1,0 +1,6 @@
+{
+    "name": "plugin-badabi",
+    "window": { "width": 160, "height": 120, "title": "test plugin badabi" },
+    "plugins": { "test-badabi": "1.0" },
+    "desktop": { "permissions": { "plugins": ["test-badabi"] } }
+}

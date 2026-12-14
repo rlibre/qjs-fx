@@ -26,7 +26,7 @@ namespace {
 // The end of a refusal message: how to grant the access.
 const char *const PACKAGE_HINT = "allow it in \"desktop.permissions\" of qjsfx.json, or with an option of "
                                  "qjsfx-run (-R / --allow-read, -W / --allow-write, -N / --allow-net, "
-                                 "-E / --allow-env, -A)";
+                                 "-E / --allow-env, --allow-plugins, --allow-camera, -A)";
 
 const char *const ROOT_VARIABLE = "QJSFX_ROOT_FOLDER";   // the root folder in the environment
 
@@ -38,6 +38,8 @@ enum class Kind {
     net,     // network
     env,     // environment variables
     serial,  // serial ports
+    plugins, // plugins (their names)
+    camera,  // the cameras (no list: all or nothing)
 };
 
 // An option of qjsfx-run.
@@ -53,6 +55,8 @@ const RunOption RUN_OPTIONS[] = {
     { "--allow-write", "-W", Kind::write },
     { "--allow-net", "-N", Kind::net },
     { "--allow-env", "-E", Kind::env },
+    { "--allow-plugins", nullptr, Kind::plugins },
+    { "--allow-camera", nullptr, Kind::camera },
 };
 
 // The keys of "desktop.permissions" in the manifest.
@@ -67,7 +71,17 @@ const ManifestKind MANIFEST_KINDS[] = {
     { "net", Kind::net },
     { "env", Kind::env },
     { "serial", Kind::serial },
+    { "plugins", Kind::plugins },
+    { "camera", Kind::camera },
 };
+
+/**
+ * True for a kind granted whole or not at all, without a list: -A, the
+ * cameras.
+ */
+bool isWholeKind(Kind kind) {
+    return kind == Kind::all || kind == Kind::camera;
+}
 
 // The values of the variables of the paths of the manifest (owned strings;
 // nullptr: not available).
@@ -116,6 +130,14 @@ bool grant(rt::Permissions *permissions, Kind kind, const char *item) {
         }
         case Kind::serial: {
             permissions->allowSerial(item);
+            return true;
+        }
+        case Kind::plugins: {
+            permissions->allowPlugin(item);
+            return true;
+        }
+        case Kind::camera: {
+            permissions->allowCamera();
             return true;
         }
     }
@@ -385,9 +407,14 @@ bool grantManifestKind(JSContext *ctx, JSValueConst value, const ManifestKind *k
         return JS_ToBool(ctx, value) == 0 || grant(permissions, kind->kind, nullptr);
     }
 
-    // else a list
+    // else a list, for a kind that has one
     char where[64];
     snprintf(where, sizeof(where), "desktop.permissions.%s", kind->key);
+    if (isWholeKind(kind->kind)) {
+        fprintf(stderr, "qjsfx-run: %s must be true or false\n", where);
+        return false;
+    }
+
     if (!JS_IsArray(ctx, value)) {
         fprintf(stderr, "qjsfx-run: %s must be true or a list of strings\n", where);
         return false;
@@ -549,9 +576,9 @@ bool readRunOption(const char *word, rt::Permissions *permissions, const char **
             continue;
         }
 
-        // known; -A takes no value, the others a list
+        // known; -A and --allow-camera take no value, the others a list
         *known = true;
-        if (option.kind == Kind::all && value[0] != 0) {
+        if (isWholeKind(option.kind) && value[0] != 0) {
             fprintf(stderr, "qjsfx-run: %s takes no value\n", option.longName);
             return false;
         }

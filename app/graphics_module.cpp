@@ -17,6 +17,7 @@
 #include "memory.h"
 #include "model.h"
 #include "modules.h"
+#include "ndarray_module.h"
 #include "png_image.h"
 #include "shader.h"
 
@@ -90,9 +91,85 @@ static void dropPendingReplacements(::Image *image) {
 static void premultiplyPixels(const uint8_t *rgba, size_t count, uint32_t *out) {
     for (size_t i = 0; i < count; i++) {
         const uint8_t *pixel = rgba + i * 4;
-        float alpha = (float)pixel[3] / 255.0f;
-        out[i] = premultipliedColor(pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f, alpha);
+        out[i] = premultipliedBytes(pixel[0], pixel[1], pixel[2], pixel[3]);
     }
+}
+
+/**
+ * The pixels of an image array of uint8 ('view': [height, width] or
+ * [height, width, 1 | 3 | 4], any strides) into 'out' (height x width,
+ * RGBA8 premultiplied), in one pass: gray gives the three colors, a missing
+ * alpha is opaque.
+ */
+static void premultiplyArrayPixels(const nd::View *view, uint32_t *out) {
+    int64_t channels = view->ndim == 3 ? view->shape[2] : 1;
+    int64_t channelStride = view->ndim == 3 ? view->strides[2] : 0;
+    bool isGray = channels == 1;
+    bool hasAlpha = channels == 4;
+    const uint8_t *first = nd::firstNumber(view);
+
+    // rows of RGBA bytes one after the other (a whole image, or a region of
+    // one): each row as bytes are (measured: twice faster than below)
+    bool hasPackedRows = hasAlpha && channelStride == 1 && view->strides[1] == 4;
+    if (hasPackedRows) {
+        for (int64_t y = 0; y < view->shape[0]; y++) {
+            const uint8_t *row = first + y * view->strides[0];
+            premultiplyPixels(row, (size_t)view->shape[1], out + y * view->shape[1]);
+        }
+
+        return;
+    }
+
+    // any other layout: number by number
+    for (int64_t y = 0; y < view->shape[0]; y++) {
+        const uint8_t *row = first + y * view->strides[0];
+
+        for (int64_t x = 0; x < view->shape[1]; x++) {
+            // its numbers: one, three or four, as many bytes apart as the
+            // array says
+            const uint8_t *pixel = row + x * view->strides[1];
+            uint8_t red = pixel[0];
+            uint8_t green = isGray ? red : pixel[channelStride];
+            uint8_t blue = isGray ? red : pixel[2 * channelStride];
+            uint8_t alpha = hasAlpha ? pixel[3 * channelStride] : 255;
+            *out = premultipliedBytes(red, green, blue, alpha);
+            out++;
+        }
+    }
+}
+
+/**
+ * True when 'view' is an image array replacePixels draws (uint8, of shape
+ * [height, width] or [height, width, 1 | 3 | 4]) of 'width' x 'height'
+ * pixels; else false after a TypeError or a RangeError.
+ */
+static bool isDrawableArray(const nd::View *view, int width, int height) {
+    // not disposed, of uint8
+    if (view->block == nullptr) {
+        return js::fail("replacePixels: the NDArray is disposed");
+    }
+
+    if (view->dtype != nd::DType::Uint8) {
+        return js::fail<js::TypeError>("replacePixels: an NDArray of uint8, not %s", nd::dtypeName(view->dtype));
+    }
+
+    // the shape of an image
+    bool isGrayShape = view->ndim == 2;
+    int64_t channels = view->ndim == 3 ? view->shape[2] : 0;
+    bool isColorShape = view->ndim == 3 && (channels == 1 || channels == 3 || channels == 4);
+    if (!isGrayShape && !isColorShape) {
+        return js::fail<js::TypeError>("replacePixels: an NDArray of shape [height, width] or [height, width, 1, 3 "
+                                       "or 4]");
+    }
+
+    // of the size replaced
+    bool sameSize = view->shape[0] == height && view->shape[1] == width;
+    if (!sameSize) {
+        return js::fail<js::RangeError>("replacePixels: the NDArray has %lld x %lld pixels, the rect %d x %d",
+                                        (long long)view->shape[1], (long long)view->shape[0], width, height);
+    }
+
+    return true;
 }
 
 /**
@@ -288,12 +365,14 @@ public:
     JS_EXPORT(height) int height = 0;  // pixels
 
     /**
-     * image.replacePixels(pixels, rect?): new pixels (RGBA bytes, not
-     * premultiplied, row by row) for the whole image, or for its rectangle
-     * 'rect' ({ x, y, width, height }); drawn so from the next frame built.
-     * The bytes are copied: the program may change them at once.
+     * image.replacePixels(pixels, rect?): new pixels for the whole image, or
+     * for its rectangle 'rect' ({ x, y, width, height }); drawn so from the
+     * next frame built. 'pixels': RGBA bytes (not premultiplied, row by
+     * row), or an NDArray of uint8 of the shape of an image (gray, RGB or
+     * RGBA, any strides). Copied once, premultiplied, into the copy the frame
+     * sends to the GPU: the program may change them at once.
      */
-    JS_EXPORT(replacePixels) void replacePixels(js::Bytes pixels, js::Optional<PixelRect> rect) {
+    JS_EXPORT(replacePixels) void replacePixels(js::Value pixels, js::Optional<PixelRect> rect) {
         // the rectangle: the whole image without one
         PixelRect area = rect.has() ? rect.value() : PixelRect{ 0, 0, width, height };
         bool hasSize = area.width > 0 && area.height > 0;
@@ -303,26 +382,39 @@ public:
                                                   "image (%d x %d)", width, height);
         }
 
-        // enough bytes for it
         size_t count = (size_t)area.width * (size_t)area.height;
-        if (pixels.size() < count * 4) {
-            return (void)js::fail<js::RangeError>("replacePixels: %d x %d pixels need %lu bytes", area.width,
-                                                  area.height, (unsigned long)(count * 4));
+        uint32_t *copy = nullptr;
+
+        // an NDArray: of the shape of an image of that size, converted
+        NDArray *array = js::objectOf<NDArray>(pixels.get());
+        if (array != nullptr) {
+            if (!isDrawableArray(&array->view, area.width, area.height)) {
+                return;
+            }
+
+            copy = (uint32_t *)memory::allocate(count * sizeof(uint32_t));
+            premultiplyArrayPixels(&array->view, copy);
         }
 
-        // premultiplied, into a copy for the frame
-        uint32_t *copy = (uint32_t *)memory::allocate(count * sizeof(uint32_t));
-        premultiplyPixels(pixels.data(), count, copy);
+        // else bytes, enough of them
+        if (array == nullptr) {
+            js::Bytes bytes;
+            js::detail::Where where = { "Image.replacePixels", 1, nullptr };
+            if (!js::Convert<js::Bytes>::from(pixels.context(), pixels.get(), bytes, where)) {
+                return;
+            }
 
-        // into the image's pixels too, row by row (a texture made later
-        // starts from them)
-        for (int row = 0; row < area.height; row++) {
-            uint32_t *target = image->pixels + (size_t)(area.y + row) * (size_t)width + (size_t)area.x;
-            const uint32_t *source = copy + (size_t)row * (size_t)area.width;
-            memcpy(target, source, (size_t)area.width * sizeof(uint32_t));
+            if (bytes.size() < count * 4) {
+                return (void)js::fail<js::RangeError>("replacePixels: %d x %d pixels need %lu bytes", area.width,
+                                                      area.height, (unsigned long)(count * 4));
+            }
+
+            copy = (uint32_t *)memory::allocate(count * sizeof(uint32_t));
+            premultiplyPixels(bytes.data(), count, copy);
         }
 
-        // then waiting for the next frame
+        // waiting for the next frame, which takes the copy to the texture
+        // (the image's own pixels are only the start of its texture)
         addPendingReplacement(image, area.x, area.y, area.width, area.height, copy);
     }
 

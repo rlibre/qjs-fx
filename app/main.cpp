@@ -51,6 +51,8 @@
 #include "info_module.h"
 #include "input_module.h"
 #include "math3d_module.h"
+#include "ndarray_module.h"
+#include "camera_module.h"
 #include "memory.h"
 #include "modules.h"
 #include "package_manifest.h"
@@ -323,6 +325,8 @@ int main(int argc, char **argv) {
     registerGraphicsModule();
     registerInputModule();
     registerMath3dModule();
+    registerNDArrayModule();
+    registerCameraModule();
     registerAudioModule();
     registerInfoModule(&exchange);
     readGpuInfo(gpu.adapter);

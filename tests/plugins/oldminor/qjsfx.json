@@ -1,0 +1,6 @@
+{
+    "name": "plugin-oldminor",
+    "window": { "width": 160, "height": 120, "title": "test plugin oldminor" },
+    "plugins": { "test-hello": "1.5" },
+    "desktop": { "permissions": { "plugins": ["test-hello"] } }
+}

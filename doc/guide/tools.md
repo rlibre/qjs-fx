@@ -75,6 +75,14 @@ The output of the program shows in the terminal of `qjsfx run`, each stream to t
 
 If `qjsfx-run` comes from another version of qjsfx, `qjsfx run` says so in a warning and goes on.
 
+### qjsfx exec
+
+```sh
+qjsfx exec <script.js> [arguments]
+```
+
+Runs a script of the repository's tools: an ES module that exports `main(args)`, given by its path. The tool imports it (and the modules it imports beside it), calls `main` with the arguments after the script, and ends with the number it returns (0 when it returns nothing). The script has everything the tool's own commands have: every file, the network, no permission to give. It is how the bindings of the plugin `opencv` are generated (`tools/opencv/generate.js`).
+
 ### qjsfx debug
 
 ```sh
@@ -119,6 +127,8 @@ The options of permissions grant every program run by this `qjsfx-run` more than
 | `-W`, `--allow-write[=folder,...]` | writing files: in the folders listed, or everywhere |
 | `-N`, `--allow-net[=host[:port],...]` | the network: the hosts listed, or all |
 | `-E`, `--allow-env[=NAME,...]` | the environment variables listed, or all |
+| `--allow-plugins[=name,...]` | the plugins listed, or all (see [plugins](plugins.md)) |
+| `--allow-camera` | the cameras (see [camera](camera.md)) |
 | `--qjsfx-root-folder=<folder>` | the root folder of the program (its `process.cwd()`), instead of the environment variable `QJSFX_ROOT_FOLDER` or the `rootFolder` of its `qjsfx.json` |
 
 For example, to let a program read and write in `saves`:

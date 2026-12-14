@@ -11,7 +11,7 @@
 //
 // Package content (zip, entries stored):
 //   manifest.json          format, name, buildId, created, compiler, bytecode
-//                          (version), main, window, desktop, libraries[], natives[], scripts[],
+//                          (version), main, window, desktop, plugins, libraries[], natives[], scripts[],
 //                          bytes[] ({ path, size, hash } of each file imported as bytes),
 //                          icon (ICON_ENTRY when the project has one)
 //   bytecode/<name>.qbc    bytecode without debug info (what qjsfx-run runs):
@@ -68,6 +68,7 @@ import { compileModule, compilerId, BYTECODE_VERSION } from "qjsfx:compile";
 import { link, engineNames } from "sys/compiler";
 import { checkImports, pruneModules } from "qjsfx:prune";
 import { readBytesFile, bytesModule, bytesEntry } from "qjsfx:bytes";
+import { pluginOf } from "qjsfx:plugins";
 import {
     readLibrary, libraryModule, libraryBytesFile, libraryOf, isNativeModule, bareNameError, madeByThisCompiler,
     standardLibraryFile, STANDARD_LIBRARY, NATIVE_PREFIXES,
@@ -238,11 +239,20 @@ function loadLibraries(project) {
 
 /**
  * What 'importer' imports, when it is not already in the package: a native
- * module (sys/..., qjsfx/...), added to 'natives' (nothing is returned), or a
- * module of a library, returned to be added. Anything else is an error.
+ * module (sys/..., qjsfx/..., plugin/...), added to 'natives' (nothing is
+ * returned), or a module of a library, returned to be added. Anything else is
+ * an error, and so is the module of a plugin the program does not declare
+ * ('plugins': the "plugins" of qjsfx.json).
  */
-function importedModule(importer, imported, libraries, natives) {
+function importedModule(importer, imported, libraries, natives, plugins) {
     const where = `${importer.script.path} imports '${imported.specifier}'`;
+
+    // the module of a plugin: its plugin declared by the program
+    const plugin = pluginOf(imported.name);
+    const isUndeclaredPlugin = plugin !== undefined && !Object.hasOwn(plugins, plugin);
+    if (isUndeclaredPlugin) {
+        throw new Error(`${where}: the plugin '${plugin}' is not declared ('plugins' in ${PROJECT_FILE})`);
+    }
 
     // a native module: qjsfx-run has it (an unknown one fails when the
     // package starts)
@@ -406,7 +416,7 @@ function assemble(directory, withDebug) {
                 continue;
             }
 
-            const added = importedModule(importer, imported, libraries, natives);
+            const added = importedModule(importer, imported, libraries, natives, project.plugins);
             if (added !== undefined) {
                 packaged.set(imported.name, added);
                 toFollow.push(added);
@@ -502,6 +512,8 @@ function assemble(directory, withDebug) {
         identity += `\ndesktop:${JSON.stringify(project.desktop)}`;
     }
 
+    identity += `\nplugins:${JSON.stringify(project.plugins)}`;
+
     const buildId = hex(sha256(identity)).slice(0, 32);
 
     // the manifest, first entry of the archive
@@ -516,6 +528,7 @@ function assemble(directory, withDebug) {
         main: project.main,
         window: project.window,   // title, width, height, resizable, fullscreen, vsync, msaa (all of them)
         desktop: project.desktop,   // root folder and permissions on the PC; left out when undefined
+        plugins: project.plugins,   // the plugins the program imports: name -> "major.minor"
         libraries: usedLibraries,
         natives: [...natives].sort(),
         scripts,

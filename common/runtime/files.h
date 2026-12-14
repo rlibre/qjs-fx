@@ -141,4 +141,19 @@ char *realPath(const char *path);
  */
 char *environmentValue(const char *name);
 
+/**
+ * Opens the dynamic library (.dll, .so) at the absolute path 'path'. Its own
+ * dependencies are looked for in its folder and the system's, never in the
+ * current folder nor the PATH. The library is never closed: it stays for the
+ * whole process. nullptr on failure, with the system's reason written into
+ * 'error' ('errorSize' bytes, zero included).
+ */
+void *openLibrary(const char *path, char *error, size_t errorSize);
+
+/**
+ * The address of the exported symbol 'name' of a library opened by
+ * openLibrary, or nullptr.
+ */
+void *librarySymbol(void *library, const char *name);
+
 } // namespace files

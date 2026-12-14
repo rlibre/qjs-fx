@@ -8,9 +8,10 @@
 // Comes from qjsx.
 
 // What a program may reach of the machine, on Deno's model: files (read,
-// write: folders), network (hosts), environment variables, serial ports.
-// Each native module checks its operations here (sys/fs, sys/net,
-// device/serial, process.env); nothing is allowed unless granted.
+// write: folders), network (hosts), environment variables, serial ports,
+// plugins, cameras. Each native module checks its operations here (sys/fs,
+// sys/net, device/serial, process.env, qjsfx/camera; the import of a
+// plugin's module: plugins.cpp); nothing is allowed unless granted.
 //
 // Who sets them:
 //   - a program of the PC (an executable, "qjsx run"): the "desktop" section
@@ -104,6 +105,16 @@ public:
     void           allowSerial(const char *port);
 
     /**
+     * Grants a plugin by its name ("opencv"); nullptr: every plugin.
+     */
+    void           allowPlugin(const char *name);
+
+    /**
+     * Grants the cameras (listing and opening them).
+     */
+    void           allowCamera();
+
+    /**
      * The end of the message of a refusal: how to grant it ("allow it in ...").
      * Copied.
      */
@@ -158,6 +169,16 @@ public:
     bool           mayUseSerial(const char *port) const;
 
     /**
+     * True if the program may import the modules of the plugin 'name'.
+     */
+    bool           mayUsePlugin(const char *name) const;
+
+    /**
+     * True if the program may list and open the cameras.
+     */
+    bool           mayUseCamera() const;
+
+    /**
      * The end of a refusal message ("" if none was set).
      */
     const char    *hint() const;
@@ -170,6 +191,8 @@ private:
     PermissionList _net;            // "host" or "host:port"
     PermissionList _env;            // variable names
     PermissionList _serial;         // port names
+    PermissionList _plugins;        // plugin names
+    bool           _camera;         // the cameras granted
     char          *_hint;           // owned; how to grant a refused access
     char          *_reserved;       // owned real path out of reach (reserve()); nullptr: none
 };

@@ -48,6 +48,8 @@ const char *const ROOT_FOLDER_OPTION = "--qjsfx-root-folder=";
  *   -W, --allow-write[=folder,...]       write
  *   -N, --allow-net[=host[:port],...]    network
  *   -E, --allow-env[=NAME,...]           environment variables
+ *   --allow-plugins[=name,...]           plugins (all without a list)
+ *   --allow-camera                       the cameras
  *   --qjsfx-root-folder=<folder>         root folder (process.cwd())
  * Returns false if 'word' is not one of them, or after printing why its
  * value is wrong (*known tells which).

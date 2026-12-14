@@ -28,6 +28,10 @@
 #include <unistd.h>
 #endif
 
+#if !defined(_WIN32) && !defined(__NEWLIB__)
+#include <dlfcn.h>
+#endif
+
 namespace files {
 
 #if defined(_WIN32)
@@ -1101,6 +1105,90 @@ char *realPath(const char *path) {
     memory::release(absolute);
     normalize(result);
     return result;
+#endif
+}
+
+// ### Dynamic libraries ########################################################
+
+/**
+ * 1. the path in the system's form (Windows: UTF-16, '\' separators: the
+ *    flags below need a full path written so);
+ * 2. opened, its own dependencies searched in its folder and the system's
+ *    only (Windows; elsewhere the library's RUNPATH says where);
+ * 3. on failure, the system's reason into 'error'.
+ */
+void *openLibrary(const char *path, char *error, size_t errorSize) {
+#if defined(_WIN32)
+    // the path, '\' separators
+    wchar_t *wide = widen(path);
+    if (wide == nullptr) {
+        snprintf(error, errorSize, "the path is not valid UTF-8");
+        return nullptr;
+    }
+
+    for (wchar_t *character = wide; *character != 0; character++) {
+        if (*character == L'/') {
+            *character = L'\\';
+        }
+    }
+
+    // opened: neither the current folder nor the PATH is searched
+    DWORD searchFlags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
+    HMODULE library = LoadLibraryExW(wide, nullptr, searchFlags);
+    memory::release(wide);
+
+    // the system's reason (its message ends with a line break: cut)
+    if (library == nullptr) {
+        DWORD code = GetLastError();
+        DWORD languageNeutral = 0;
+        DWORD length = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
+                                      languageNeutral, error, (DWORD)errorSize, nullptr);
+        while (length > 0) {
+            char last = error[length - 1];
+            bool isTrailingBlank = last == '\n' || last == '\r' || last == ' ';
+            if (!isTrailingBlank) {
+                break;
+            }
+
+            length--;
+        }
+
+        if (length == 0) {
+            snprintf(error, errorSize, "error %lu", (unsigned long)code);
+        } else {
+            error[length] = 0;
+        }
+    }
+
+    return (void *)library;
+#elif defined(__NEWLIB__)
+    // a device: no dynamic libraries
+    (void)path;
+    snprintf(error, errorSize, "no dynamic libraries on this system");
+    return nullptr;
+#else
+    // its symbols kept to itself, all resolved now
+    void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (library == nullptr) {
+        snprintf(error, errorSize, "%s", dlerror());
+    }
+
+    return library;
+#endif
+}
+
+/**
+ * GetProcAddress / dlsym.
+ */
+void *librarySymbol(void *library, const char *name) {
+#if defined(_WIN32)
+    return (void *)GetProcAddress((HMODULE)library, name);
+#elif defined(__NEWLIB__)
+    (void)library;
+    (void)name;
+    return nullptr;
+#else
+    return dlsym(library, name);
 #endif
 }
 

@@ -4,20 +4,45 @@ This page builds qjsfx from its repository, creates a first project, builds it i
 
 ## Building qjsfx
 
-qjsfx is built with premake5, gcc, GNU make and CMake (the reference setup is MinGW-w64 gcc on Windows). The third-party libraries (SDL3, wgpu-native, FreeType, lodepng, SDL3_mixer) are in `3rdparty/` and are built or linked by the same build, except one.
+qjsfx is built with premake5, gcc, GNU make and CMake (the reference setup is MinGW-w64 gcc on Windows). The third-party libraries (SDL3, wgpu-native, FreeType, lodepng, SDL3_mixer, OpenCV) are in `3rdparty/` and are built or linked by the same build, except two: SDL3 and OpenCV.
 
-That one is SDL3 for `qjsfx-player`, which links it statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the link of `qjsfx-player` fails). It is built without the parts qjsfx does not use (its 2D renderer, its GPU API, OpenGL and Vulkan, camera, sensors, power, dialogs, tray), which makes each executable about 1 MB smaller; the gamepads stay:
+Their sources are submodules of git, each at the tag of its release (SDL `release-3.4.22`, OpenCV `4.14.0`). After cloning the repository, get them once:
+
+```sh
+git submodule update --init --depth 1
+```
+
+The first is SDL3, which every executable links statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the links fail). It is built without the parts qjsfx does not use (its 2D renderer, its GPU API, OpenGL and Vulkan, sensors, power, dialogs, tray), which makes each executable about 1 MB smaller; the gamepads and the camera stay:
 
 ```sh
 cd 3rdparty/SDL3-src
 cmake -S SDL3-3.4.22 -B build-static -G "Unix Makefiles" \
     -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
-    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF     -DSDL_GPU=OFF -DSDL_RENDER=OFF -DSDL_CAMERA=OFF -DSDL_SENSOR=OFF -DSDL_POWER=OFF     -DSDL_DIALOG=OFF -DSDL_TRAY=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=OFF
+    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF     -DSDL_GPU=OFF -DSDL_RENDER=OFF -DSDL_SENSOR=OFF -DSDL_POWER=OFF     -DSDL_DIALOG=OFF -DSDL_TRAY=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=OFF
 make -C build-static -j8
 cd ../..
 ```
 
-It makes `3rdparty/SDL3-src/build-static/libSDL3.a`. Then, from the root of the repository:
+It makes `3rdparty/SDL3-src/build-static/libSDL3.a`.
+
+The second is OpenCV 4, for the plugin `opencv` (see [OpenCV](opencv.md)), which links its modules `core` and `imgproc` statically. It is built once the same way, without anything else of OpenCV, and without what its CMake would download (`-DWITH_IPP=OFF`):
+
+```sh
+cd 3rdparty/opencv-src
+cmake -S opencv-4.14.0 -B build-static -G "Unix Makefiles" \
+    -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DBUILD_SHARED_LIBS=OFF -DBUILD_LIST=core,imgproc \
+    -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOCS=OFF -DBUILD_opencv_apps=OFF \
+    -DBUILD_JAVA=OFF -DBUILD_opencv_python3=OFF -DBUILD_opencv_python2=OFF -DBUILD_opencv_js=OFF \
+    -DWITH_IPP=OFF -DWITH_ITT=OFF -DWITH_OPENCL=OFF -DWITH_LAPACK=OFF -DWITH_EIGEN=OFF -DWITH_OPENMP=OFF \
+    -DWITH_ADE=OFF -DWITH_PROTOBUF=OFF -DWITH_FFMPEG=OFF -DWITH_DSHOW=OFF -DWITH_MSMF=OFF -DWITH_WIN32UI=OFF \
+    -DWITH_DIRECTX=OFF -DWITH_VTK=OFF -DWITH_GTK=OFF -DWITH_IMGCODEC_HDR=OFF -DWITH_KLEIDICV=OFF -DWITH_CAROTENE=OFF \
+    -DWITH_FLATBUFFERS=OFF -DWITH_OBSENSOR=OFF -DOPENCV_GENERATE_PKGCONFIG=OFF -DCV_TRACE=OFF
+make -C build-static -j8
+cd ../..
+```
+
+It makes `libopencv_core4140.a` and `libopencv_imgproc4140.a` in `3rdparty/opencv-src/build-static/lib`. Then, from the root of the repository:
 
 ```sh
 premake5 gmake --cc=gcc --shell=posix
@@ -32,10 +57,11 @@ make -j8 -C build config=release
 | `qjsfx-run` | the runner: runs packages in a window |
 | `qjsfx-player` | the player the tool copies to make a game into one executable (`qjsfx build --executable`) |
 | `stdlib.qjslib` | the standard library (`stdlib/path`, `stdlib/ui`), made by the tool right after its own link |
+| `plugins/` | the plugins (see [plugins](plugins.md)): `opencv.dll` and its typings, and the plugins of the tests |
 
-The tool finds `stdlib.qjslib` and `qjsfx-player` next to itself: keep these files together. On Windows the folder also holds `SDL3.dll` and `wgpu_native.dll`, which `qjsfx-run` needs.
+The tool finds `stdlib.qjslib` and `qjsfx-player` next to itself: keep these files together. The three executables need no DLL.
 
-wgpu-native comes built in the repository (`3rdparty/wgpu-native-29.0.1.1/lib`): its static library for the player, its DLL for `qjsfx-run`. They are built from its sources (`3rdparty/wgpu-native-src`) with only what qjsfx uses: the Vulkan and Direct3D 12 back ends, shaders in WGSL, optimized for size, which makes each executable about 7 MB smaller than with the release of wgpu-native. There is no need to build them again; to do it (another version, other options), `tools/build-wgpu.sh` says what it needs (Rust with the target `x86_64-pc-windows-gnu`, and `libclang.dll`) and how to call it.
+wgpu-native comes built in the repository (`3rdparty/wgpu-native-29.0.1.1/lib`): its static library, linked into `qjsfx-run` and the player. It is built from its sources (`3rdparty/wgpu-native-src`) with only what qjsfx uses: the Vulkan and Direct3D 12 back ends, shaders in WGSL, optimized for size, which makes each executable about 7 MB smaller than with the release of wgpu-native. There is no need to build them again; to do it (another version, other options), `tools/build-wgpu.sh` says what it needs (Rust with the target `x86_64-pc-windows-gnu`, and `libclang.dll`) and how to call it.
 
 The examples below call the tools by their path from the root of the repository (`bin/Release/qjsfx`); add `bin/Release` to your `PATH` to call them by name.
 

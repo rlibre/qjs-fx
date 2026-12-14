@@ -614,14 +614,24 @@ void releaseImageTexture(ImageTexture *texture) {
 
 /**
  * Prepares the images of 'frame': the rectangles that changed copied to the
- * textures that exist, then the missing textures made (from all their
- * pixels, which hold the changes already).
+ * textures, then the missing textures made (from all their pixels). A change
+ * read in place (a page of glyphs) is in the image's pixels already: an
+ * image without a texture gets it with them. A change of its own (a
+ * replacement of pixels, not written in the image's pixels) needs the
+ * texture now: it is made, from the image's first pixels, then the change
+ * is copied over them.
  */
 static void prepareImages(Renderer *renderer, const Frame *frame) {
-    // the changes of images that have a texture
+    // the changes, in the order they were made
     for (int i = 0; i < frame->uploadCount; i++) {
         const ImageUpload *upload = &frame->uploads[i];
         bool hasTexture = upload->image->gpu.texture != nullptr;
+        bool carriesCopy = upload->copy != nullptr;
+        if (!hasTexture && carriesCopy) {
+            makeImageTexture(renderer, upload->image);
+            hasTexture = true;
+        }
+
         if (hasTexture) {
             uploadImageRectangle(renderer, upload);
         }

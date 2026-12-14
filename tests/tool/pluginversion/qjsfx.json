@@ -1,0 +1,5 @@
+{
+    "name": "pluginversion",
+    "window": { "width": 160, "height": 120 },
+    "plugins": { "test-hello": "1" }
+}

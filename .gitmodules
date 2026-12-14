@@ -1,0 +1,8 @@
+[submodule "3rdparty/SDL3-src/SDL3-3.4.22"]
+	path = 3rdparty/SDL3-src/SDL3-3.4.22
+	url = https://github.com/libsdl-org/SDL.git
+	shallow = true
+[submodule "3rdparty/opencv-src/opencv-4.14.0"]
+	path = 3rdparty/opencv-src/opencv-4.14.0
+	url = https://github.com/opencv/opencv.git
+	shallow = true

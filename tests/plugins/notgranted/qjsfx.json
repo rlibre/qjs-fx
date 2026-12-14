@@ -1,0 +1,5 @@
+{
+    "name": "plugin-notgranted",
+    "window": { "width": 160, "height": 120, "title": "test plugin notgranted" },
+    "plugins": { "test-hello": "1.0" }
+}

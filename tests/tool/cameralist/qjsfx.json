@@ -1,0 +1,5 @@
+{
+    "name": "cameralist",
+    "window": { "width": 160, "height": 120 },
+    "desktop": { "permissions": { "camera": ["front"] } }
+}

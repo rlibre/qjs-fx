@@ -1,0 +1,6 @@
+{
+    "name": "plugin-othermajor",
+    "window": { "width": 160, "height": 120, "title": "test plugin othermajor" },
+    "plugins": { "test-hello": "2.0" },
+    "desktop": { "permissions": { "plugins": ["test-hello"] } }
+}

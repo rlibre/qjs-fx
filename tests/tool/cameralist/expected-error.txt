@@ -1,0 +1,1 @@
+'desktop.permissions.camera' must be true or false

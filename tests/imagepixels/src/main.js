@@ -6,11 +6,13 @@
  */
 
 // Test of image.replacePixels(pixels, rect?) (app/graphics_module.cpp,
-// 2026-12-08): what it accepts and refuses, and replacements asked at every
+// 2026-12-08; NDArrays 2026-12-14): what it accepts (bytes, NDArrays of an
+// image and their views) and refuses, and replacements asked at every
 // moment (load(), update(), draw(), an image dropped with a replacement
 // waiting) while frames are drawn. What the frames show is checked apart, by a
 // capture (no reading back of pixels here).
 import { newImage } from "qjsfx/graphics";
+import { NDArray } from "qjsfx/ndarray";
 import { Tests } from "test/assert";
 
 const t = new Tests("imagepixels");
@@ -56,6 +58,32 @@ export function load() {
     t.throws("too few bytes", () => image.replacePixels(new Uint8Array(SIZE * SIZE * 4 - 1)), "RangeError");
     t.throws("not bytes", () => image.replacePixels(/** @type {any} */ ([1, 2, 3])), "TypeError");
     t.throws("an unknown field of rect", () => image.replacePixels(filled(1, [0, 0, 0, 255]), /** @type {any} */ ({ x: 0, y: 0, width: 1, height: 1, z: 0 })), "TypeError");
+
+    // NDArrays of uint8: RGBA, RGB, gray, and views (a region, a channel)
+    const rgba = new NDArray([SIZE, SIZE, 4], "uint8");
+    rgba.data.fill(200);
+    image.replacePixels(rgba);
+    t.check("an NDArray RGBA", true);
+
+    image.replacePixels(new NDArray([SIZE, SIZE, 3], "uint8"));
+    t.check("an NDArray RGB", true);
+
+    image.replacePixels(new NDArray([SIZE, SIZE], "uint8"));
+    image.replacePixels(new NDArray([SIZE, SIZE, 1], "uint8"));
+    t.check("an NDArray gray, of 2 or 3 dimensions", true);
+
+    const larger = new NDArray([SIZE * 2, SIZE * 2, 4], "uint8");
+    image.replacePixels(larger.region({ x: 3, y: 5, width: SIZE, height: SIZE }));
+    image.replacePixels(larger.channel("green").region({ x: 0, y: 0, width: 4, height: 2 }), { x: 1, y: 1, width: 4, height: 2 });
+    t.check("NDArray views: a region, a channel", true);
+
+    // NDArrays refused
+    t.throws("an NDArray of float32", () => image.replacePixels(new NDArray([SIZE, SIZE, 4], "float32")), "TypeError", "uint8");
+    t.throws("an NDArray of 2 channels", () => image.replacePixels(new NDArray([SIZE, SIZE, 2], "uint8")), "TypeError", "shape");
+    t.throws("an NDArray of another size", () => image.replacePixels(new NDArray([SIZE, SIZE + 1, 4], "uint8")), "RangeError");
+    const gone = new NDArray([SIZE, SIZE, 4], "uint8");
+    gone.dispose();
+    t.throws("a disposed NDArray", () => image.replacePixels(gone), "Error", "disposed");
 
     // an image dropped with a replacement waiting: dropped with it
     let dropped = newImage(8, 8);

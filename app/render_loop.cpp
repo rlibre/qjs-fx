@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include <string.h>
 
+#include "camera_module.h"
 #include "fps_panel.h"
 #include "memory.h"
 #include "window_icon.h"
@@ -99,8 +100,9 @@ static bool isFpsKey(const SDL_KeyboardEvent *key) {
 /**
  * Handles the window's events: input posted to the JS loop, a new size given
  * to the renderer, the clipboard read again when it changed or the window
- * comes back to the front; Ctrl+Shift+F shows or hides 'panel' (nullptr:
- * none). True when the window was closed.
+ * comes back to the front, a camera unplugged told to qjsfx/camera;
+ * Ctrl+Shift+F shows or hides 'panel' (nullptr: none). True when the window
+ * was closed.
  */
 static bool handleEvents(FrameExchange *exchange, Renderer *renderer, FpsPanel *panel) {
     SDL_Event event;
@@ -154,6 +156,10 @@ static bool handleEvents(FrameExchange *exchange, Renderer *renderer, FpsPanel *
             case SDL_EVENT_CLIPBOARD_UPDATE:
             case SDL_EVENT_WINDOW_FOCUS_GAINED: {
                 readClipboard(exchange);
+                break;
+            }
+            case SDL_EVENT_CAMERA_DEVICE_REMOVED: {
+                cameraRemoved(event.cdevice.which);
                 break;
             }
             default: {

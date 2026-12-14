@@ -346,6 +346,20 @@ The frames built from then on draw the new pixels, whenever the call is made
 (in `load()`, `update()`, `draw()` or an event). A rectangle not within the
 image (the four numbers are needed) or too few bytes throw a `RangeError`.
 
+`pixels` may also be an [NDArray](ndarray.md) of `uint8`, a whole image or
+a region of one: of shape `[height, width]` or `[height, width, 1]` (gray),
+`[height, width, 3]` (RGB) or `[height, width, 4]` (RGBA, not premultiplied).
+Its shape gives the size of the pixels replaced: those of the image, or of
+`rect`. A frame of the camera and an image computed by OpenCV are drawn so,
+copied once at the call as the bytes are:
+
+```js
+frame = camera.read(frame?.pixels);
+if (frame) {
+    video.replacePixels(frame.pixels);
+}
+```
+
 ```js
 const WIDTH = 160;
 const HEIGHT = 90;

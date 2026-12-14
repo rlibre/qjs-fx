@@ -15,6 +15,8 @@
 //       void init(Port port);                       // optional: JS constructor arguments
 //       JS_EXPORT(write) void write(js::Str text);  // method
 //       JS_EXPORT(speed) int speed = 0;             // property (read-only if const)
+//       JS_GETTER(state) js::Value state();         // read-only property, computed
+//       JS_STATIC(open) static js::Value open(js::Str name);   // Uart.open(name)
 //   };
 //
 // How the markers work: JS_CLASS remembers the value of __COUNTER__ (a
@@ -489,10 +491,10 @@ class ClassBuilder {
 public:
     /**
      * Builder for 'prototype' (borrowed: the caller keeps it alive), filling
-     * 'methods' unless it is built already.
+     * 'methods' and 'statics' unless they are built already.
      */
-    ClassBuilder(JSContext *ctx, JSValueConst prototype, MethodList *methods)
-        : _ctx(ctx), _prototype(prototype), _methods(methods), _ok(true) {}
+    ClassBuilder(JSContext *ctx, JSValueConst prototype, MethodList *methods, MethodList *statics)
+        : _ctx(ctx), _prototype(prototype), _methods(methods), _statics(statics), _ok(true) {}
 
     /**
      * False if a member could not be added (its exception is pending).
@@ -525,7 +527,7 @@ public:
             }
 
             constexpr int arity = JsArity<typename Traits::Arguments>::value;
-            addMethod(name, arity, &methodTrampoline<M>, nameIndex);
+            addEntry(_methods, name, arity, &methodTrampoline<M>, nameIndex);
         } else {
             // a field: a getter, plus a setter unless the field is const
             using Field = typename Traits::Field;
@@ -537,24 +539,50 @@ public:
                                               JS_CFUNC_generic_magic, nameIndex);
             }
 
-            // either function or the property name could not be created:
-            // free what was
-            JSAtom atom = JS_NewAtom(_ctx, name);
-            bool anyFailed = JS_IsException(getter) || JS_IsException(setter) || atom == JS_ATOM_NULL;
-            if (anyFailed) {
-                JS_FreeValue(_ctx, getter);
-                JS_FreeValue(_ctx, setter);
-                JS_FreeAtom(_ctx, atom);
-                _ok = false;
-                return;
-            }
-
-            // defined as an accessor property of the prototype (which takes
-            // the getter and the setter, even on failure)
-            int defined = JS_DefinePropertyGetSet(_ctx, _prototype, atom, getter, setter, JS_PROP_CONFIGURABLE);
-            JS_FreeAtom(_ctx, atom);
-            _ok = defined >= 0;
+            defineAccessor(name, getter, setter);
         }
+    }
+
+    /**
+     * Adds the method M, without arguments, to the prototype as the getter of
+     * a read-only property 'name' (JS_GETTER): its value is computed at each
+     * read, and the method may fail as any other.
+     */
+    template<auto M>
+    void addGetter(const char *name) {
+        // an earlier member failed: its exception stays the pending one
+        if (!_ok) {
+            return;
+        }
+
+        // a method without arguments
+        using Traits = MemberTraits<decltype(M)>;
+        static_assert(Traits::isMethod && JsArity<typename Traits::Arguments>::value == 0,
+                      "JS_GETTER: a method without arguments");
+
+        // its getter calls it as methodTrampoline<M> calls a method
+        int nameIndex = registerName(T::jsClassName, name);
+        JSValue getter = JS_NewCFunctionMagic(_ctx, &methodTrampoline<M>, name, 0, JS_CFUNC_generic_magic, nameIndex);
+        defineAccessor(name, getter, JS_UNDEFINED);
+    }
+
+    /**
+     * Adds the static member function F to the constructor of the class as a
+     * function 'name' (JS_STATIC): Class.name(...), called as a module
+     * function. An entry of the class's static list, unless an earlier context
+     * built it.
+     */
+    template<auto F>
+    void addStatic(const char *name) {
+        // an earlier member failed, or the list is built already
+        if (!_ok || _statics->built) {
+            return;
+        }
+
+        // registered as "Class.name"; its function calls functionTrampoline<F>
+        int nameIndex = registerName(T::jsClassName, name);
+        constexpr int arity = JsArity<typename FunctionTraits<decltype(F)>::Arguments>::value;
+        addEntry(_statics, name, arity, &functionTrampoline<F>, nameIndex);
     }
 
 private:
@@ -562,20 +590,44 @@ private:
     typedef JSValue MethodFunction(JSContext *ctx, JSValueConst thisValue, int argc, JSValueConst *argv, int magic);
 
     /**
-     * Appends method 'name' to the list: a writable, configurable property
+     * Defines the accessor property 'name' of the prototype with 'getter' and
+     * 'setter' (undefined: read-only), both taken (freed on failure).
+     */
+    void defineAccessor(const char *name, JSValue getter, JSValue setter) {
+        // either function or the property name could not be created: free
+        // what was
+        JSAtom atom = JS_NewAtom(_ctx, name);
+        bool anyFailed = JS_IsException(getter) || JS_IsException(setter) || atom == JS_ATOM_NULL;
+        if (anyFailed) {
+            JS_FreeValue(_ctx, getter);
+            JS_FreeValue(_ctx, setter);
+            JS_FreeAtom(_ctx, atom);
+            _ok = false;
+            return;
+        }
+
+        // defined as an accessor property of the prototype (which takes the
+        // getter and the setter, even on failure)
+        int defined = JS_DefinePropertyGetSet(_ctx, _prototype, atom, getter, setter, JS_PROP_CONFIGURABLE);
+        JS_FreeAtom(_ctx, atom);
+        _ok = defined >= 0;
+    }
+
+    /**
+     * Appends function 'name' to 'list': a writable, configurable property
      * whose function QuickJS makes on first read ('magic': the index of its
      * name). The list grows by doubling while it is built.
      */
-    void addMethod(const char *name, int arity, MethodFunction *function, int nameIndex) {
+    static void addEntry(MethodList *list, const char *name, int arity, MethodFunction *function, int nameIndex) {
         // make room
-        if (_methods->count == _methods->capacity) {
-            _methods->capacity = _methods->capacity == 0 ? 8 : _methods->capacity * 2;
-            size_t size = _methods->capacity * sizeof(JSCFunctionListEntry);
-            _methods->entries = (JSCFunctionListEntry *)memory::reallocate(_methods->entries, size);
+        if (list->count == list->capacity) {
+            list->capacity = list->capacity == 0 ? 8 : list->capacity * 2;
+            size_t size = list->capacity * sizeof(JSCFunctionListEntry);
+            list->entries = (JSCFunctionListEntry *)memory::reallocate(list->entries, size);
         }
 
         // the entry, as JS_CFUNC_MAGIC_DEF of QuickJS describes it
-        JSCFunctionListEntry *entry = &_methods->entries[_methods->count];
+        JSCFunctionListEntry *entry = &list->entries[list->count];
         memset(entry, 0, sizeof(*entry));
         entry->name = name;
         entry->prop_flags = JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE;
@@ -584,7 +636,7 @@ private:
         entry->u.func.length = (uint8_t)arity;
         entry->u.func.cproto = JS_CFUNC_generic_magic;
         entry->u.func.cfunc.generic_magic = function;
-        _methods->count++;
+        list->count++;
     }
 
     /**
@@ -661,6 +713,7 @@ private:
     JSContext   *_ctx;        // context of the class registration
     JSValueConst _prototype;  // prototype receiving the fields; borrowed
     MethodList  *_methods;    // the methods of the class (filled unless built); borrowed
+    MethodList  *_statics;    // the static functions of the class (filled unless built); borrowed
     bool         _ok;         // false once a member could not be added
 };
 
@@ -769,6 +822,15 @@ struct ClassAccess {
     }
 
     /**
+     * The static functions of the class in this thread (JS_STATIC), installed
+     * on its constructor; filled with the methods.
+     */
+    static MethodList *staticList() {
+        static thread_local MethodList list = { nullptr, 0, 0, false };
+        return &list;
+    }
+
+    /**
      * Prototype of the class in this context, created on first use (the
      * exported members are added then). Returns a new reference, or
      * JS_EXCEPTION with the exception pending (nothing stored: the next use
@@ -789,23 +851,27 @@ struct ClassAccess {
             return JS_EXCEPTION;
         }
 
-        // add the exported members: the fields, and the methods to the list
-        // (the first time in this thread; a failure leaves it to be filled
-        // again)
+        // add the exported members: the fields, and the methods and static
+        // functions to their lists (the first time in this thread; a failure
+        // leaves them to be filled again)
         MethodList *methods = methodList();
-        ClassBuilder<T> builder(ctx, created, methods);
+        MethodList *statics = staticList();
+        ClassBuilder<T> builder(ctx, created, methods, statics);
         registerSlots<1>(builder);
         if (!builder.ok()) {
             if (!methods->built) {
                 methods->count = 0;
+                statics->count = 0;
             }
 
             JS_FreeValue(ctx, created);
             return JS_EXCEPTION;
         }
 
-        // the list is complete: the next contexts of the thread only install it
+        // the lists are complete: the next contexts of the thread only
+        // install them
         methods->built = true;
+        statics->built = true;
 
         // then the methods, each made by QuickJS at its first read
         int listed = JS_SetPropertyFunctionList(ctx, created, methods->entries, methods->count);
@@ -928,11 +994,22 @@ struct ClassAccess {
         int nameIndex = registerName(nullptr, T::jsClassName);
         JSValue function = JS_NewCFunctionMagic(ctx, &construct, T::jsClassName, initArity(),
                                                 JS_CFUNC_constructor_magic, nameIndex);
-        if (!JS_IsException(function)) {
-            JS_SetConstructor(ctx, function, proto);
+        if (JS_IsException(function)) {
+            JS_FreeValue(ctx, proto);
+            return JS_EXCEPTION;
         }
 
+        JS_SetConstructor(ctx, function, proto);
         JS_FreeValue(ctx, proto);
+
+        // its static functions, each made by QuickJS at its first read
+        MethodList *statics = staticList();
+        int listed = JS_SetPropertyFunctionList(ctx, function, statics->entries, statics->count);
+        if (listed < 0) {
+            JS_FreeValue(ctx, function);
+            return JS_EXCEPTION;
+        }
+
         return function;
     }
 
@@ -1015,6 +1092,22 @@ Created<T> create(JSContext *ctx) {
 }
 
 /**
+ * The C++ object of 'value' when it is a JS object of the bound class T,
+ * else nullptr (no error): for an argument that may be of several kinds.
+ * JS keeps owning the object.
+ */
+template<class T>
+T *objectOf(JSValueConst value) {
+    // JS_GetOpaque checks the class
+    void *opaque = JS_GetOpaque(value, detail::ClassId<T>::id);
+    if (opaque == nullptr) {
+        return nullptr;
+    }
+
+    return ((detail::Instance<T> *)opaque)->object();
+}
+
+/**
  * Pointers to bound classes: an argument 'Uart *uart' accepts a UART object.
  */
 template<class T>
@@ -1024,15 +1117,14 @@ struct Convert<T *, typename meta::EnableIf<detail::IsBoundClass<T>::value>::Typ
      * C++ object, which JS keeps owning.
      */
     static bool from(JSContext *, JSValueConst value, T *&out, const detail::Where &where) {
-        // JS_GetOpaque checks the class: anything else is an error naming it
-        void *opaque = JS_GetOpaque(value, detail::ClassId<T>::id);
-        if (opaque == nullptr) {
+        // anything but an object of class T is an error naming it
+        out = objectOf<T>(value);
+        if (out == nullptr) {
             char expectation[128];
             snprintf(expectation, sizeof(expectation), "must be a %s", detail::ClassAccess<T>::name());
             return detail::conversionError(where, expectation);
         }
 
-        out = ((detail::Instance<T> *)opaque)->object();
         return true;
     }
 
@@ -1077,4 +1169,26 @@ struct Convert<T *, typename meta::EnableIf<detail::IsBoundClass<T>::value>::Typ
                            ::js::detail::ClassBuilder<JsSelf> &jsBuilder)           \
     {                                                                               \
         jsBuilder.template add<&JsSelf::member>(#member);                           \
+    }
+
+/**
+ * Exposes the method 'member', without arguments, as a read-only property of
+ * the same name, computed at each read (it may fail as a method does).
+ */
+#define JS_GETTER(member)                                                           \
+    static void jsRegister(::js::detail::Slot<__COUNTER__ - jsCounterBase>,         \
+                           ::js::detail::ClassBuilder<JsSelf> &jsBuilder)           \
+    {                                                                               \
+        jsBuilder.template addGetter<&JsSelf::member>(#member);                     \
+    }
+
+/**
+ * Exposes the static member function 'member' as a function of the class
+ * itself: Class.member(...).
+ */
+#define JS_STATIC(member)                                                           \
+    static void jsRegister(::js::detail::Slot<__COUNTER__ - jsCounterBase>,         \
+                           ::js::detail::ClassBuilder<JsSelf> &jsBuilder)           \
+    {                                                                               \
+        jsBuilder.template addStatic<&JsSelf::member>(#member);                     \
     }

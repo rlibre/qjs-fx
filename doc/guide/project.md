@@ -54,6 +54,7 @@ A complete example of a program project:
 | `window` | object | see below | The window, when the program starts. |
 | `desktop` | object | none | The root folder of the program and what it may reach on the computer (see below). |
 | `libraries` | array of strings | `[]` | Paths of the `.qjslib` libraries the program may import, relative to the project, besides the standard library. |
+| `plugins` | object | `{}` | The plugins the program imports, each with the version it needs: `{ "opencv": "1.0" }` (see [plugins](plugins.md)). They must also be granted in `desktop.permissions.plugins`. |
 
 A library project uses `version` and `modules` instead of `main` and `sources` (see [libraries](#libraries)).
 
@@ -94,7 +95,7 @@ A program reaches nothing on the computer unless it is granted: no file, no envi
 
 **rootFolder** is the folder of the program: its `process.cwd()`, against which the relative paths of `sys/fs` resolve. A root folder alone, without `permissions`, may be read but not written.
 
-**permissions** has up to four kinds. Each is `true` (everything of that kind), `false`, or a list of strings:
+**permissions** has up to six kinds. Each is `true` (everything of that kind), `false`, or, except `camera`, a list of strings:
 
 | Kind | Items of the list |
 |---|---|
@@ -102,6 +103,8 @@ A program reaches nothing on the computer unless it is granted: no file, no envi
 | `write` | folders the program may write (create, write, rename, delete) |
 | `net` | network hosts, as `"host:port"` (e.g. `"api.example.com:443"`) |
 | `env` | names of environment variables the program sees in `process.env` |
+| `plugins` | names of the plugins the program may import (see [plugins](plugins.md)) |
+| `camera` | no list: `true` lets the program list and open the cameras (see [camera](camera.md)) |
 
 A path of `rootFolder`, `read` or `write` is absolute, or starts with one of these variables, followed by `/` or nothing:
 

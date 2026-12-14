@@ -161,6 +161,14 @@ void setOutputSink(OutputSink *sink, void *opaque);
 void writeOutput(int stream, const char *text, size_t length);
 
 /**
+ * The time of performance.now() of the program of this thread (milliseconds
+ * since it started) at the monotonic time 'monotonicNs' (sys::monotonicNs,
+ * SDL_GetTicksNS): to give a time measured elsewhere (a camera's frame) on
+ * the program's clock.
+ */
+double performanceTime(uint64_t monotonicNs);
+
+/**
  * Arguments shown as process.argv. 'argv' is kept, not copied: it must stay
  * valid until installGlobals has run (which copies it into JS strings).
  */

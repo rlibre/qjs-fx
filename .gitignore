@@ -15,6 +15,8 @@
 /tests/*/.qjsfx/
 /tests/tool/*/build/
 /tests/tool/*/.qjsfx/
+/tests/plugins/*/build/
+/tests/plugins/*/.qjsfx/
 
 # Written by tests/run-tests.sh (removed then written again by each run)
 /tests/tool/written/jsconfig.json
@@ -24,28 +26,9 @@
 # where they come from).
 /3rdparty/downloads/
 
-# SDL3 (MinGW development release): its 64-bit headers, import library and DLL
-/3rdparty/SDL3-3.4.22/*
-!/3rdparty/SDL3-3.4.22/LICENSE.txt
-!/3rdparty/SDL3-3.4.22/README.md
-!/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/
-/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/lib/*
-!/3rdparty/SDL3-3.4.22/x86_64-w64-mingw32/lib/libSDL3.dll.a
-
-# SDL3 sources, built static by CMake for the player (.claude/notes/step4.md):
-# not its build folder, nor the projects of other systems, tests, examples, docs
+# SDL3: its sources are a submodule (3rdparty/SDL3-src/SDL3-3.4.22), built
+# static by CMake (doc/guide/getting-started.md): not its build folder
 /3rdparty/SDL3-src/build-static/
-/3rdparty/SDL3-src/SDL3-3.4.22/Xcode/
-/3rdparty/SDL3-src/SDL3-3.4.22/VisualC/
-/3rdparty/SDL3-src/SDL3-3.4.22/VisualC-GDK/
-/3rdparty/SDL3-src/SDL3-3.4.22/android-project/
-/3rdparty/SDL3-src/SDL3-3.4.22/Android.mk
-/3rdparty/SDL3-src/SDL3-3.4.22/wayland-protocols/
-/3rdparty/SDL3-src/SDL3-3.4.22/examples/
-/3rdparty/SDL3-src/SDL3-3.4.22/test/
-/3rdparty/SDL3-src/SDL3-3.4.22/docs/
-/3rdparty/SDL3-src/SDL3-3.4.22/AGENTS.md
-/3rdparty/SDL3-src/SDL3-3.4.22/CLAUDE.md
 
 # SDL3_mixer: its headers and sources (premake5.lua builds src/*.c)
 /3rdparty/SDL3_mixer-3.2.6/*
@@ -84,3 +67,9 @@
 # Kenney's "3D Road Tiles" archive: the tiles used are already in
 # examples/circuit/src/tiles, with their licence
 /examples/kenney_3d-road-tiles.zip
+
+# OpenCV: its sources are a submodule (3rdparty/opencv-src/opencv-4.14.0),
+# built static by CMake for the plugin opencv (doc/guide/getting-started.md):
+# not its build folder nor its logs
+/3rdparty/opencv-src/build-static/
+/3rdparty/opencv-src/build-*.log

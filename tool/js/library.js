@@ -79,13 +79,15 @@ export function libraryOf(moduleName) {
     return slash < 0 ? undefined : moduleName.slice(0, slash);
 }
 
-// The prefixes of the native modules (of qjsfx-run, or of the tool):
-// "sys/fs", "sys/crypto", "qjsfx/graphics"... No library may take one of
-// these names (qjsx had "sys" and "device").
-export const NATIVE_PREFIXES = ["sys", "qjsfx"];
+// The prefixes of the native modules (of qjsfx-run, or of the tool, or of a
+// plugin: qjsfx:plugins): "sys/fs", "sys/crypto", "qjsfx/graphics",
+// "plugin/opencv"... No library may take one of these names (qjsx had "sys"
+// and "device").
+export const NATIVE_PREFIXES = ["sys", "qjsfx", "plugin"];
 
 /**
- * True if a module name is the one of a native module (sys/..., qjsfx/...).
+ * True if a module name is the one of a native module (sys/..., qjsfx/...,
+ * plugin/...).
  */
 export function isNativeModule(moduleName) {
     return NATIVE_PREFIXES.includes(libraryOf(moduleName));
@@ -96,7 +98,7 @@ export function isNativeModule(moduleName) {
  * modules are named with a prefix now ("fs" became "sys/fs").
  */
 export function bareNameError(where, name) {
-    return new Error(`${where}: no module '${name}' (native modules are named sys/<name> or qjsfx/<name>, e.g. 'qjsfx/graphics')`);
+    return new Error(`${where}: no module '${name}' (native modules are named sys/<name>, qjsfx/<name> or plugin/<name>, e.g. 'qjsfx/graphics')`);
 }
 
 /**

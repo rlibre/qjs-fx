@@ -12,7 +12,7 @@
 //
 // Status messages go to stderr; stdout carries the results.
 import * as fs from "sys/fs";
-import { join } from "stdlib/path";
+import { join, resolve } from "stdlib/path";
 import { qjsfxVersion } from "sys/compiler";
 import { build, buildForExecutable } from "qjsfx:build";
 import { warningText } from "qjsfx:compile";
@@ -25,6 +25,7 @@ import { PackageIndex } from "qjsfx:debuginfo";
 import { CdpServer } from "qjsfx:cdp";
 import { makeExecutable } from "qjsfx:executable";
 import { writeTypings } from "qjsfx:typings";
+import { pluginTypingsFile } from "qjsfx:plugins";
 
 // The port qjsfx-run listens on for the tool (on 127.0.0.1), by default.
 const AGENT_PORT = 5555;
@@ -53,6 +54,9 @@ commands:
       --restart                        start the program when VS Code attaches (its
                                        start can be debugged; Restart of VS Code
                                        starts it again)
+  exec <script.js> [arguments]         run a script of the repository's tools: an ES
+                                       module that exports main(args), run by the tool
+                                       with everything allowed (tools/opencv/generate.js)
   help                                 this help
   --version                            versions of qjsfx and QuickJS`;
 
@@ -129,17 +133,18 @@ function framedWarning(lines) {
  * warning, never a failed build.
  */
 function writeProjectTypings(directory) {
-    // the project's output folder, left out of the configuration written;
-    // a project that cannot be read fails in the build, said there
-    let output;
+    // the project's output folder, left out of the configuration written,
+    // and its plugins; a project that cannot be read fails in the build,
+    // said there
+    let project;
     try {
-        output = loadProject(directory).output;
+        project = loadProject(directory);
     } catch {
         return;
     }
 
     try {
-        const result = writeTypings(directory, output);
+        const result = writeTypings(directory, project.output, project.plugins);
         if (result.configWritten !== null) {
             status(`wrote ${result.configWritten} (the typings of qjsfx for VS Code)`);
         }
@@ -147,6 +152,10 @@ function writeProjectTypings(directory) {
         if (result.warning !== null) {
             const fix = result.fix !== null ? [`    ${result.fix}`] : [];
             framedWarning(["warning: VS Code will not see the typings of qjsfx:", result.warning, ...fix]);
+        }
+
+        for (const name of result.missingPlugins) {
+            framedWarning([`warning: no typings for the plugin '${name}' (${pluginTypingsFile(name)})`]);
         }
     } catch (error) {
         framedWarning([`warning: the typings of qjsfx could not be written: ${error.message}`]);
@@ -406,12 +415,34 @@ async function debugCommand(args) {
     return 1;
 }
 
+/**
+ * qjsfx exec: imports the script (an ES module given by its path, which may
+ * import others beside it) and calls its main() with the arguments after
+ * it; its result is the exit code (0 when it returns nothing). The tool's
+ * own permissions: everything.
+ */
+async function execCommand(args) {
+    const [script, ...rest] = args;
+    if (script === undefined) {
+        throw new Error("usage: qjsfx exec <script.js> [arguments]");
+    }
+
+    // the module, by its absolute path (the tool loads such names from the disk)
+    const module = await import(resolve(script));
+    if (typeof module.main !== "function") {
+        throw new Error(`${script} exports no main(args)`);
+    }
+
+    return await module.main(rest);
+}
+
 // The commands, by name.
 const COMMANDS = {
     build: buildCommand,
     mklib: mklibCommand,
     run: runCommand,
     debug: debugCommand,
+    exec: execCommand,
 };
 
 /**

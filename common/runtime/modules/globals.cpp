@@ -514,8 +514,7 @@ thread_local uint64_t performanceOrigin = 0;
  * monotonic clock (nanoseconds: the fraction is below the millisecond).
  */
 double performanceNow() {
-    uint64_t elapsedNs = sys::monotonicNs() - performanceOrigin;
-    return (double)elapsedNs / 1e6;
+    return rt::performanceTime(sys::monotonicNs());
 }
 
 // ### TextEncoder / TextDecoder ###############################################
@@ -740,6 +739,15 @@ js::Buffer nativeProfileStop() {
 #endif
 
 } // namespace
+
+/**
+ * Milliseconds between the origin of performance.now() and the monotonic
+ * time 'monotonicNs' (negative before the origin).
+ */
+double rt::performanceTime(uint64_t monotonicNs) {
+    int64_t elapsedNs = (int64_t)(monotonicNs - performanceOrigin);
+    return (double)elapsedNs / 1e6;
+}
 
 /**
  * The global objects installed by rt::installGlobals: console, timers,

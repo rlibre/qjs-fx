@@ -13,9 +13,11 @@
 // declared). Types and interfaces have nothing at run time: not compared.
 import { Tests } from "test/assert";
 import * as audio from "qjsfx/audio";
+import * as camera from "qjsfx/camera";
 import * as graphics from "qjsfx/graphics";
 import * as input from "qjsfx/input";
 import * as math3d from "qjsfx/math3d";
+import * as ndarray from "qjsfx/ndarray";
 import * as path from "stdlib/path";
 import * as ui from "stdlib/ui";
 import * as crypto from "sys/crypto";
@@ -28,9 +30,11 @@ const t = new Tests("typings");
 // The modules compared, by the name the typings declare them under.
 const MODULES = {
     "qjsfx/audio": audio,
+    "qjsfx/camera": camera,
     "qjsfx/graphics": graphics,
     "qjsfx/input": input,
     "qjsfx/math3d": math3d,
+    "qjsfx/ndarray": ndarray,
     "stdlib/path": path,
     "stdlib/ui": ui,
     "sys/crypto": crypto,

@@ -8,7 +8,9 @@
 // Comes from qjsx.
 
 // The TypeScript declarations of the JS API (a .d.ts next to each module of
-// the repository, embedded as qjsfx:types) written in a project, for VS Code.
+// the repository, embedded as qjsfx:types) written in a project, for VS Code,
+// with those of the plugins the project declares (next to the tool:
+// qjsfx:plugins).
 //
 // They go to <project>/.qjsfx/types/index.d.ts, a folder of qjsfx in the
 // project (not node_modules/@types: that is npm's DefinitelyTyped name space,
@@ -24,15 +26,38 @@ import * as fs from "sys/fs";
 import { join } from "stdlib/path";
 import { TYPINGS } from "qjsfx:types";
 import { parseJsonc } from "qjsfx:util";
+import { pluginTypingsFile } from "qjsfx:plugins";
 
 const TYPES_FOLDER = ".qjsfx/types";          // in the project
 const TYPES_REFERENCE = "./.qjsfx/types";     // its entry in compilerOptions.types
 const CONFIG_FILES = ["jsconfig.json", "tsconfig.json"];
 
 /**
- * The index.d.ts of the folder: every declaration file, globals first.
+ * The typings of the plugins 'plugins' declares (name -> version), read from
+ * the folder of the plugins next to the tool: { found: [{ name, text }],
+ * missing: [names] }.
  */
-function typingsText() {
+function pluginTypings(plugins) {
+    const found = [];
+    const missing = [];
+
+    for (const name of Object.keys(plugins).sort()) {
+        const file = pluginTypingsFile(name);
+        if (fs.existsSync(file)) {
+            found.push({ name: `plugin ${name}`, text: fs.readFileSync(file, "utf8") });
+        } else {
+            missing.push(name);
+        }
+    }
+
+    return { found, missing };
+}
+
+/**
+ * The index.d.ts of the folder: every declaration file, globals first, then
+ * those of the plugins 'plugins' ({ name, text } each).
+ */
+function typingsText(plugins) {
     const parts = ["// Written by \"qjsfx build\" from the typings of qjsfx: do not edit.\n"];
 
     // globals first, then the modules by name
@@ -43,7 +68,7 @@ function typingsText() {
     });
 
     // each one under a title line
-    for (const typing of ordered) {
+    for (const typing of [...ordered, ...plugins]) {
         parts.push(`// ### ${typing.name} ###\n`);
         parts.push(typing.text);
     }
@@ -125,27 +150,31 @@ function missingSetting(config, file) {
 
 /**
  * Writes the typings in the project in 'directory' (its output folder is
- * 'output', relative). Returns { file, configWritten, warning, fix }:
+ * 'output', relative), with those of the plugins 'plugins' declares (name ->
+ * version). Returns { file, configWritten, warning, fix, missingPlugins }:
  *   - file: the index.d.ts written;
  *   - configWritten: the jsconfig.json written, or null when the project
  *     had a configuration;
  *   - warning: a sentence when that configuration hides the typings (also
  *     when it cannot be read: VS Code would not read it either), or null;
- *   - fix: the JSON text to add to it, or null.
+ *   - fix: the JSON text to add to it, or null;
+ *   - missingPlugins: the plugins whose typings are not next to the tool.
  */
-export function writeTypings(directory, output) {
+export function writeTypings(directory, output, plugins) {
     // the declarations, in .qjsfx/types
     const folder = join(directory, TYPES_FOLDER);
     fs.mkdirSync(folder, { recursive: true });
     const file = join(folder, "index.d.ts");
-    writeIfChanged(file, typingsText());
+    const ofPlugins = pluginTypings(plugins);
+    writeIfChanged(file, typingsText(ofPlugins.found));
+    const written = { file, configWritten: null, warning: null, fix: null, missingPlugins: ofPlugins.missing };
 
     // the configuration of the project: read it, or write one
     const existing = CONFIG_FILES.map(name => join(directory, name)).find(path => fs.existsSync(path));
     if (existing === undefined) {
         const configFile = join(directory, CONFIG_FILES[0]);
         fs.writeFileSync(configFile, defaultConfig(output));
-        return { file, configWritten: configFile, warning: null, fix: null };
+        return { ...written, configWritten: configFile };
     }
 
     // an existing one must name the folder in its types
@@ -153,14 +182,14 @@ export function writeTypings(directory, output) {
     try {
         config = parseJsonc(fs.readFileSync(existing, "utf8"));
     } catch (error) {
-        return { file, configWritten: null, warning: `${existing} cannot be read (${error.message}).`, fix: null };
+        return { ...written, warning: `${existing} cannot be read (${error.message}).` };
     }
 
     // a warning and its fix when it does not
     const missing = missingSetting(config, existing);
     if (missing === null) {
-        return { file, configWritten: null, warning: null, fix: null };
+        return written;
     }
 
-    return { file, configWritten: null, warning: missing.warning, fix: missing.fix };
+    return { ...written, warning: missing.warning, fix: missing.fix };
 }

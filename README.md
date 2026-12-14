@@ -39,16 +39,7 @@ export function draw(g) {
 
 On Windows with MinGW-w64 gcc, premake5, GNU make and CMake. The third-party libraries are in `3rdparty/`.
 
-The player (a game as one executable) links SDL3 statically, built once from its sources, without the parts qjsfx does not use (its 2D renderer, its GPU API, OpenGL and Vulkan, camera, sensors, power, dialogs, tray: about 1 MB less in each executable; the gamepads stay):
-
-```sh
-cd 3rdparty/SDL3-src
-cmake -S SDL3-3.4.22 -B build-static -G "Unix Makefiles" \
-    -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release \
-    -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF     -DSDL_GPU=OFF -DSDL_RENDER=OFF -DSDL_CAMERA=OFF -DSDL_SENSOR=OFF -DSDL_POWER=OFF     -DSDL_DIALOG=OFF -DSDL_TRAY=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=OFF
-make -C build-static -j8
-cd ../..
-```
+The sources of SDL3 and OpenCV are submodules of git: get them once after cloning (`git submodule update --init --depth 1`). Every executable links SDL3 statically, and the plugin `opencv` links OpenCV statically: both are built once with CMake, before the first build of qjsfx, with the commands of [Getting started](doc/guide/getting-started.md#building-qjsfx).
 
 wgpu-native comes built in `3rdparty/wgpu-native-29.0.1.1/lib`, from its sources in `3rdparty/wgpu-native-src` with only what qjsfx uses (Vulkan and Direct3D 12, shaders in WGSL, optimized for size: about 7 MB less in each executable). There is no need to build it again; `tools/build-wgpu.sh` says how. `WGPU_BACKEND=vulkan` or `dx12` chooses the back end at run time.
 
@@ -103,7 +94,7 @@ The changes made to QuickJS are in [doc/engine-changes.md](doc/engine-changes.md
 | `tool` | the `qjsfx` tool and its commands |
 | `lib/stdlib` | the standard library (`stdlib/path`, `stdlib/ui`) |
 | `tests` | the automatic tests |
-| `3rdparty` | SDL3, SDL3_mixer, wgpu-native, FreeType, lodepng, Open Sans |
+| `3rdparty` | SDL3, SDL3_mixer, wgpu-native, FreeType, lodepng, Open Sans, OpenCV |
 
 ## License
 

@@ -15,6 +15,12 @@
 #     build prints about what it left out must be tests/prune/
 #     expected-left-out.txt;
 #   - the harness of the benchmarks (examples/bench --self-test);
+#   - the plugins: tests/plugin (a test program, above) imports the plugin
+#     of the tests test-hello (bin/<config>/plugins); each tests/plugins/NAME
+#     must be refused when it starts (a plugin not granted, missing, too old,
+#     of another major version, built for another engine), its message in
+#     expected-error.txt; the typings of the plugin written in the project,
+#     and its library copied beside the executable of tests/plugin;
 #   - the tool (tests/tool): the builds that must fail (their message in
 #     expected-error.txt, no package made), the typings written in a
 #     project without configuration, the framed warning for a tsconfig.json
@@ -113,6 +119,62 @@ benchSelfTest() {
     fi
 
     runBuilt "$config" "bench" "$(builtPackage "$output")" --self-test
+}
+
+# ### The plugins ################################################################
+
+# pluginRefused CONFIG NAME: tests/plugins/NAME builds, then its run fails
+# when it imports its plugin: its exit not 0, its output holding
+# expected-error.txt.
+pluginRefused() {
+    local config=$1 name=$2
+    local folder=tests/plugins/$name
+
+    local output
+    output=$("bin/$config/qjsfx" build "$folder" 2>&1)
+    if [ $? -ne 0 ]; then
+        fail "plugin: $name" "build failed: $output"
+        return
+    fi
+
+    local result
+    result=$(timeout "$TIMEOUT" "bin/$config/qjsfx-run" --port "$PORT" --exit "$(builtPackage "$output")" 2>&1)
+    local code=$?
+    local expected
+    expected=$(cat "$folder/expected-error.txt")
+
+    if [ $code -eq 0 ]; then
+        fail "plugin: $name" "ran, its plugin must be refused"
+    elif ! printf '%s\n' "$result" | grep -qF "$expected"; then
+        fail "plugin: $name" "message without '$expected': $result"
+    else
+        pass "plugin: $name refused ($expected)"
+    fi
+}
+
+# pluginFiles CONFIG: tests/plugin (built by the test programs above) has the
+# typings of its plugin, and its executable gets the plugin's library in
+# build/plugins.
+pluginFiles() {
+    local config=$1
+    local folder=tests/plugin
+
+    if grep -qF 'declare module "plugin/test-hello"' "$folder/.qjsfx/types/index.d.ts" 2>/dev/null; then
+        pass "plugin: its typings in the project"
+    else
+        fail "plugin: its typings in the project" "not in $folder/.qjsfx/types/index.d.ts"
+    fi
+
+    rm -rf "$folder/build/plugins"
+    local output
+    output=$("bin/$config/qjsfx" build "$folder" --executable 2>&1)
+    if [ $? -ne 0 ]; then
+        fail "plugin: the executable" "build failed: $output"
+    elif ! ls "$folder"/build/plugins/test-hello.* >/dev/null 2>&1; then
+        fail "plugin: the executable" "no build/plugins/test-hello beside it"
+    else
+        pass "plugin: its library beside the executable"
+    fi
 }
 
 # ### The tool ###################################################################
@@ -222,8 +284,15 @@ runConfig() {
     # the harness of the benchmarks
     benchSelfTest "$config"
 
+    # the plugins
+    for name in notgranted missing oldminor othermajor badabi; do
+        pluginRefused "$config" "$name"
+    done
+
+    pluginFiles "$config"
+
     # the tool
-    for name in textured animated badjson missingbin iconmissing iconnotpng iconnotsquare; do
+    for name in textured animated badjson missingbin iconmissing iconnotpng iconnotsquare pluginundeclared pluginversion cameralist; do
         failingBuild "$config" "$name"
     done
 

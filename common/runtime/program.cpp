@@ -19,6 +19,7 @@
 #include "loop.h"
 #include "modules.h"
 #include "permissions.h"
+#include "plugins.h"
 #include "random.h"
 
 namespace rt {
@@ -268,6 +269,36 @@ JSModuleDef *readPackageModule(JSContext *ctx, const Session *session, const pac
 }
 
 /**
+ * The package manifest parsed as a JS object, or JS_EXCEPTION after printing
+ * why (defined below).
+ */
+JSValue readManifest(JSContext *ctx, const package::Reader *reader);
+
+/**
+ * A module of a plugin (plugins.h), checked against the "plugins" the
+ * manifest of the package declares (none without a package). nullptr with a
+ * pending exception.
+ */
+JSModuleDef *loadPluginModule(JSContext *ctx, const Session *session, const char *name) {
+    // what the program declares
+    JSValue manifest = JS_UNDEFINED;
+    if (session->package != nullptr) {
+        manifest = readManifest(ctx, session->package);
+    }
+
+    JSValue declared = JS_UNDEFINED;
+    if (JS_IsObject(manifest)) {
+        declared = JS_GetPropertyStr(ctx, manifest, "plugins");
+    }
+
+    // the module, checked
+    JSModuleDef *module = plugins::loadModule(ctx, name, declared);
+    JS_FreeValue(ctx, declared);
+    JS_FreeValue(ctx, manifest);
+    return module;
+}
+
+/**
  * Module loader of the runtime ('attributes': the 'with { ... }' of the
  * import, JS_UNDEFINED without one). Returns nullptr with a pending exception
  * if the module is found nowhere.
@@ -285,6 +316,12 @@ JSModuleDef *loadModule(JSContext *ctx, const char *name, void *opaque, JSValueC
     bool isFile = type == ImportType::Bytes || type == ImportType::Model || type == ImportType::Text;
     if (isFile) {
         return loadBytesModule(ctx, session, name, type);
+    }
+
+    // a module of a plugin: checked against what the program declares and
+    // is granted (plugins.h)
+    if (plugins::isPluginModule(name)) {
+        return loadPluginModule(ctx, session, name);
     }
 
     // a native module (C++) first; a device program only gets those of its
@@ -783,6 +820,9 @@ int runProgram(const package::Reader *package, StartFunction *start, void *start
     if (wantsFinished) {
         hooks->finished(hooks->opaque);
     }
+
+    // then the plugins: they stop what the program started
+    plugins::programEnding(runtime.ctx);
 
     // free everything; the thread's next run sets its own permissions
     destroyRuntime(runtime);

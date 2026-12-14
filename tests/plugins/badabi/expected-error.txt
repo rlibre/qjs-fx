@@ -1,0 +1,1 @@
+the plugin 'test-badabi' was built for another version of qjsfx

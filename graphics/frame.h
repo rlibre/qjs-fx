@@ -99,7 +99,8 @@ struct Batch2D {
 // the render thread copies it to the image's texture before drawing, from
 // the image's pixels in place (pages of glyphs: the JS thread never writes
 // them again) or from a copy of its own (image.replacePixels: the program
-// may write the same pixels again while this frame is drawn).
+// may write the same pixels again while this frame is drawn; the image's
+// pixels are not written, the texture is made first if needed).
 struct ImageUpload {
     Image             *image;          // borrowed
     int                x;              // pixels

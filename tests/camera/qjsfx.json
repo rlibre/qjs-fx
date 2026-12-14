@@ -1,0 +1,6 @@
+{
+    "name": "camera",
+    "libraries": ["../assert/build/test.qjslib"],
+    "window": { "width": 160, "height": 120, "title": "test camera" },
+    "desktop": { "permissions": { "camera": true } }
+}

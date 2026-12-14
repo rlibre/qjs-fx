@@ -1,0 +1,35 @@
+{
+    "//": "What the plugin opencv binds (tools/opencv/generate.js): the functions of these headers that OpenCV marks for its bindings and whose types the plugin converts, the classes listed (their objects, made by functions of cv), the constants of these headers, without the scopes and names listed.",
+    "functionHeaders": [
+        "opencv2/core.hpp",
+        "opencv2/imgproc.hpp"
+    ],
+    "constantHeaders": [
+        "opencv2/core.hpp",
+        "opencv2/core/base.hpp",
+        "opencv2/core/types.hpp",
+        "opencv2/core/utility.hpp",
+        "opencv2/imgproc.hpp"
+    ],
+    "classes": [
+        "CLAHE",
+        "LineSegmentDetector",
+        "GeneralizedHoughBallard",
+        "GeneralizedHoughGuil"
+    ],
+    "skipFunctions": [
+        "setRNGSeed",
+        "randShuffle"
+    ],
+    "skipConstantScopes": [
+        "Mat",
+        "UMat",
+        "SparseMat",
+        "UMatData",
+        "_InputArray",
+        "_OutputArray",
+        "Formatter",
+        "Param",
+        "Error"
+    ]
+}

@@ -22,6 +22,9 @@
 --                        a library into a .qjslib (qjsfx mklib); makes
 --                        stdlib.qjslib next to itself after its link
 --   qjsfx-run            runs a package in a window
+--   qjsfx-player         qjsfx-run without the tool's agent, for a game made into one executable
+--   qjsfx-plugin-relay   what every plugin links: QuickJS through the engine's table (plugins/sdk)
+--   plugin-<name>        a plugin: bin/<config>/plugins/<name>.dll (.so) and its typings
 --
 -- Folders: engine/ (QuickJS), common/ (jsbind, runtime: from qjsx),
 -- graphics/ (the 2D renderer on WebGPU, fonts, images), app/ (qjsfx-run:
@@ -33,13 +36,14 @@
 
 local QJSX = "engine/qjsx"
 local QUICKJS_VERSION = io.readfile(QJSX .. "/VERSION"):gsub("%s+", "")
-local SDL = "3rdparty/SDL3-3.4.22/x86_64-w64-mingw32"
 local WGPU = "3rdparty/wgpu-native-29.0.1.1"
 local FREETYPE = "3rdparty/freetype-2.15.0"
 local LODEPNG = "3rdparty/lodepng-079d5f9"
 local MIXER = "3rdparty/SDL3_mixer-3.2.6"
--- SDL3 built static by us from its sources (3rdparty/SDL3-src, CMake: see
--- .claude/notes/step4.md), for the player only.
+-- SDL3: its sources (a submodule of git), built static by CMake
+-- (doc/guide/getting-started.md), linked into every executable; the
+-- programs compile with the public headers of the sources.
+local SDL_SOURCE = "3rdparty/SDL3-src/SDL3-3.4.22"
 local SDL_STATIC = "3rdparty/SDL3-src/build-static/libSDL3.a"
 local EMBED_TOOL = path.getabsolute("tools/embed-js.lua")
 
@@ -86,21 +90,28 @@ newoption {
 }
 local NATIVE_PROFILER = _OPTIONS["native-profiler"] ~= nil
 
+-- The folder of the executables of a configuration (the measure builds have
+-- their own); the plugins go in its folder plugins/.
+local TARGET_FOLDER = "bin/%{cfg.buildcfg}"
+if OPCODE_STATS then
+    TARGET_FOLDER = "bin/stats/%{cfg.buildcfg}"
+elseif NATIVE_PROFILER then
+    TARGET_FOLDER = "bin/profiler/%{cfg.buildcfg}"
+end
+
 workspace "qjsfx"
     configurations { "Debug", "Release", "Profile" }
+    targetdir(TARGET_FOLDER)
     if OPCODE_STATS then
         location "build/stats"
-        targetdir "bin/stats/%{cfg.buildcfg}"
         objdir "build/stats/obj/%{prj.name}/%{cfg.buildcfg}"
         defines { "QJSX_OPCODE_STATS" }
     elseif NATIVE_PROFILER then
         location "build/profiler"
-        targetdir "bin/profiler/%{cfg.buildcfg}"
         objdir "build/profiler/obj/%{prj.name}/%{cfg.buildcfg}"
         defines { "QJSX_NATIVE_PROFILER" }
     else
         location "build"
-        targetdir "bin/%{cfg.buildcfg}"
         objdir "build/obj/%{prj.name}/%{cfg.buildcfg}"
     end
 
@@ -172,24 +183,44 @@ end
 engineLibrary("qjsfx-engine", true)
 engineLibrary("qjsfx-engine-target", false)
 
--- SDL3 and wgpu-native stay DLLs: their import libraries given as files,
--- which -static accepts (a -l would look for static libraries; premake
--- turns a 'links' entry with a path into a -l, and drops "SDL3.dll"). The
--- link options come after the objects on gmake's link line, where an archive
--- must be, but BEFORE the 'links': a static library that calls SDL
--- (SDL3_mixer) is given as a link option before them (qjsfx-run). Their
--- DLLs are copied next to the executable. 'withWgpu': only qjsfx-run draws.
-local function linkDlls(withWgpu)
-    linkoptions { '"' .. path.getabsolute(SDL .. "/lib/libSDL3.dll.a") .. '"' }
-    postbuildcommands { 'cp "' .. path.getabsolute(SDL .. "/bin/SDL3.dll") .. '" "%{cfg.targetdir}/"' }
+-- The system libraries of Windows each static library calls: SDL3's (its
+-- sdl3.pc), wgpu-native's, ours (BCryptGenRandom for sys::randomBytes, the
+-- sockets of common/net).
+local SDL_SYSTEM_LIBRARIES = {
+    "kernel32", "user32", "gdi32", "winmm", "imm32", "ole32", "oleaut32", "version", "uuid",
+    "advapi32", "setupapi", "shell32", "dinput8",
+}
+local WGPU_SYSTEM_LIBRARIES = {
+    "ws2_32", "userenv", "bcrypt", "ntdll", "opengl32", "d3dcompiler", "dxgi", "d3d12", "propsys", "runtimeobject",
+}
+local OWN_SYSTEM_LIBRARIES = { "bcrypt", "ws2_32" }
 
-    if withWgpu then
-        linkoptions { '"' .. path.getabsolute(WGPU .. "/lib/libwgpu_native.dll.a") .. '"' }
-        postbuildcommands { 'cp "' .. path.getabsolute(WGPU .. "/lib/wgpu_native.dll") .. '" "%{cfg.targetdir}/"' }
+-- Every executable links everything in (user, 2026-12-14: one SDL, built
+-- from its sources, its camera on, the same in development and in a game
+-- shipped; no DLL beside the executables). 'withGame': qjsfx-run and the
+-- player also link our SDL3_mixer and wgpu-native; the tool only SDL3. The
+-- static libraries are link options, in the order they need each other
+-- (SDL3_mixer calls SDL3): link options come after the objects on gmake's
+-- link line, where an archive must be, but before the 'links', the system
+-- libraries they call.
+local function linkStatic(withGame)
+    if withGame then
+        dependson { "qjsfx-mixer" }
+        linkoptions { '"%{cfg.targetdir}/qjsfx-mixer.lib"' }
+    end
+
+    linkoptions { '"' .. path.getabsolute(SDL_STATIC) .. '"' }
+
+    if withGame then
+        linkoptions { '"' .. path.getabsolute(WGPU .. "/lib/libwgpu_native.a") .. '"' }
     end
 
     filter "system:windows"
-        links { "bcrypt", "ws2_32" }   -- BCryptGenRandom (sys::randomBytes), the sockets (common/net)
+        links(SDL_SYSTEM_LIBRARIES)
+        if withGame then
+            links(WGPU_SYSTEM_LIBRARIES)
+        end
+        links(OWN_SYSTEM_LIBRARIES)
     filter {}
 end
 
@@ -202,7 +233,8 @@ local function runtimeSources()
         "common/runtime",
         "common/runtime/modules",
         "common/net",
-        SDL .. "/include",
+        "plugins/sdk",
+        SDL_SOURCE .. "/include",
     }
     defines { 'CONFIG_VERSION="' .. QUICKJS_VERSION .. '"' }
     buildoptions { "-fno-exceptions", "-fno-rtti", "-Wall" }
@@ -280,7 +312,7 @@ project "qjsfx-mixer"
     kind "StaticLib"
     language "C"
     cdialect "C99"
-    includedirs { MIXER .. "/include", MIXER .. "/src", MIXER .. "/src/codecs", SDL .. "/include" }
+    includedirs { MIXER .. "/include", MIXER .. "/src", MIXER .. "/src/codecs", SDL_SOURCE .. "/include" }
     defines {
         "BUILD_SDL",
         "SDL_BUILD_MAJOR_VERSION=3", "SDL_BUILD_MINOR_VERSION=2", "SDL_BUILD_MICRO_VERSION=6",
@@ -342,7 +374,7 @@ project "qjsfx"
         compilebuildoutputs "On"
     filter {}
 
-    linkDlls(false)
+    linkStatic(false)
 
     -- The standard library is delivered as a file next to the executable
     -- (stdlib.qjslib): the tool just linked makes it from lib/stdlib.
@@ -394,10 +426,7 @@ project "qjsfx-run"
     links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
     executableIcon()
 
-    -- SDL3_mixer calls SDL: before SDL's import library (see linkDlls)
-    dependson { "qjsfx-mixer" }
-    linkoptions { '"%{cfg.targetdir}/qjsfx-mixer.lib"' }
-    linkDlls(true)
+    linkStatic(true)
 
 -- The player (player/player_main.cpp): qjsfx-run without the agent and the
 -- debugger, everything linked in for one executable file. The same sources
@@ -427,24 +456,94 @@ project "qjsfx-player"
     }
     removefiles { "app/main.cpp", "app/game_runner.*", "app/agent_link.*" }
     links { "qjsfx-engine-target", "qjsfx-freetype", "qjsfx-lodepng" }
-    dependson { "qjsfx-mixer" }
     executableIcon()
+    linkStatic(true)
 
-    -- the static libraries as link options, in the order they need each
-    -- other (see linkDlls): SDL3_mixer calls SDL3; then the system
-    -- libraries they call, as 'links' (after them)
-    linkoptions {
-        '"%{cfg.targetdir}/qjsfx-mixer.lib"',
-        '"' .. path.getabsolute(SDL_STATIC) .. '"',
-        '"' .. path.getabsolute(WGPU .. "/lib/libwgpu_native.a") .. '"',
+-- ### Plugins ##################################################################
+
+-- The relays every plugin links (plugins/sdk/qjsfx_plugin.h): the QuickJS
+-- functions, and the memory functions jsbind uses, called through the table
+-- the engine gives the plugin.
+project "qjsfx-plugin-relay"
+    kind "StaticLib"
+    language "C++"
+    cppdialect "C++17"
+    pic "On"
+    includedirs { QJSX, "plugins/sdk", "common/runtime" }
+    buildoptions { "-fno-exceptions", "-fno-rtti", "-Wall" }
+    files { "plugins/sdk/*.h", "plugins/sdk/*.cpp" }
+
+-- A plugin 'name' made of the sources of 'folder': its library
+-- plugins/<name>.dll (.so) next to the executables, and its typings
+-- plugins/<name>.d.ts when 'typings' names a file of the folder. Built with
+-- jsbind as the engine's modules (no exceptions, no RTTI, unless 'settings'
+-- says otherwise); its symbols hidden but its entry function (Linux; a DLL
+-- exports only what is marked). Its import library stays with its objects:
+-- nothing links against a plugin. 'settings' (may be nil): a function
+-- called inside the project, for what a plugin adds (its library...).
+local function pluginProject(name, folder, typings, settings)
+    project("plugin-" .. name)
+        kind "SharedLib"
+        language "C++"
+        cppdialect "C++17"
+        pic "On"
+        targetdir(TARGET_FOLDER .. "/plugins")
+        targetname(name)
+        targetprefix ""
+        implibdir "%{cfg.objdir}"
+        includedirs { QJSX, "plugins/sdk", "common/jsbind", "common/runtime" }
+        exceptionhandling "Off"
+        rtti "Off"
+        buildoptions { "-Wall" }
+        files { folder .. "/*.h", folder .. "/*.cpp" }
+        links { "qjsfx-plugin-relay" }
+        if typings ~= nil then
+            postbuildcommands { 'cp "' .. path.getabsolute(folder .. "/" .. typings) .. '" "%{cfg.targetdir}/"' }
+        end
+
+        filter "system:not windows"
+            buildoptions { "-fvisibility=hidden" }
+        filter {}
+
+        if settings ~= nil then
+            settings()
+        end
+end
+
+-- The plugins of the tests (tests/plugin, tests/plugins).
+pluginProject("test-hello", "tests/plugins/test-hello", "test-hello.d.ts")
+pluginProject("test-badabi", "tests/plugins/test-badabi", nil)
+
+-- The plugin opencv (doc/design/opencv.md): OpenCV 4 (core, imgproc), built
+-- static by CMake (3rdparty/opencv-src/build-static, .claude/notes/
+-- plugins.md), linked into it; its functions generated from OpenCV's headers
+-- (generated/, tools/opencv/generate.js). OpenCV throws C++ exceptions
+-- (caught into JS errors) and uses RTTI; the plugin compiles the arrays of
+-- the engine (ndarray.cpp), whose memory goes through the engine's table.
+local OPENCV_SOURCE = "3rdparty/opencv-src/opencv-4.14.0"
+local OPENCV_BUILD = "3rdparty/opencv-src/build-static"
+
+pluginProject("opencv", "plugins/opencv", "opencv.d.ts", function()
+    exceptionhandling "On"
+    rtti "On"
+    files { "plugins/opencv/generated/*.cpp", "common/runtime/ndarray.cpp" }
+    includedirs {
+        "plugins/opencv",
+        OPENCV_BUILD,
+        OPENCV_SOURCE .. "/include",
+        OPENCV_SOURCE .. "/modules/core/include",
+        OPENCV_SOURCE .. "/modules/imgproc/include",
     }
 
+    -- OpenCV's archives as link options, in the order they need each other
+    linkoptions {
+        '"' .. path.getabsolute(OPENCV_BUILD .. "/lib/libopencv_imgproc4140.a") .. '"',
+        '"' .. path.getabsolute(OPENCV_BUILD .. "/lib/libopencv_core4140.a") .. '"',
+        '"' .. path.getabsolute(OPENCV_BUILD .. "/3rdparty/lib/libzlib.a") .. '"',
+    }
+
+    -- the system's: CoCreateGuid (core)
     filter "system:windows"
-        -- SDL3 (its sdl3.pc), then wgpu-native, then ours
-        links {
-            "kernel32", "user32", "gdi32", "winmm", "imm32", "ole32", "oleaut32", "version", "uuid",
-            "advapi32", "setupapi", "shell32", "dinput8",
-            "ws2_32", "userenv", "bcrypt", "ntdll", "opengl32", "d3dcompiler", "dxgi", "d3d12",
-            "propsys", "runtimeobject",
-        }
+        links { "ole32" }
     filter {}
+end)

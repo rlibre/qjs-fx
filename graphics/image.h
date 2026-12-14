@@ -7,10 +7,12 @@
 
 // An image the renderer draws with: its pixels kept on the CPU (RGBA8,
 // premultiplied by their alpha, red in the low byte), its GPU texture made by
-// the render thread (the main thread) the first time a frame draws with it.
-// The JS thread makes images and writes their pixels (a page of glyphs grows
-// while the program runs: each frame lists the rectangles changed); the
-// render thread only reads them.
+// the render thread (the main thread) from them the first time a frame draws
+// with it. The JS thread makes images and writes their pixels (a page of
+// glyphs grows while the program runs: each frame lists the rectangles
+// changed); the render thread only reads them. image.replacePixels does not
+// write them: its pixels go to the texture in a copy of their own (frame.h,
+// ImageUpload), so the pixels here are only the start of such an image.
 #pragma once
 
 #include <stdint.h>
@@ -57,3 +59,18 @@ void             freeImage(Image *image);
  * premultiplied here, as RGBA8 with red in the low byte.
  */
 uint32_t         premultipliedColor(float red, float green, float blue, float alpha);
+
+/**
+ * A pixel of bytes 0..255 (not premultiplied) as RGBA8 premultiplied by its
+ * alpha, red in the low byte: the same as premultipliedColor of the bytes
+ * over 255, in integers (for whole images, a pixel at a time). Each color is
+ * round(color x alpha / 255): (color x alpha + 127) / 255 in integers is
+ * that rounding exactly, the quotient never being half an integer (255 is
+ * odd).
+ */
+inline uint32_t  premultipliedBytes(uint32_t red, uint32_t green, uint32_t blue, uint32_t alpha) {
+    uint32_t r = (red * alpha + 127) / 255;
+    uint32_t g = (green * alpha + 127) / 255;
+    uint32_t b = (blue * alpha + 127) / 255;
+    return (alpha << 24) | (b << 16) | (g << 8) | r;
+}

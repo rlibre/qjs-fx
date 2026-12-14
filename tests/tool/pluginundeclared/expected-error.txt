@@ -1,0 +1,1 @@
+the plugin 'test-hello' is not declared

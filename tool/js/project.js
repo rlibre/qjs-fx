@@ -39,12 +39,18 @@
 //         "read": ["${rootFolder}"],             and what it may reach;
 //         "write": ["${rootFolder}"],            nothing without them (a root
 //         "net": ["api.example.com:443"],        alone may be read). Each kind:
-//         "env": ["HOME"]                        true or a list. Copied into
-//       }                                        the manifest
+//         "env": ["HOME"],                       true or a list (camera: true
+//         "plugins": ["opencv"],                 or false). Copied into the
+//         "camera": true                         manifest
+//       }
 //     }
 //     "libraries": ["libs/ui.qjslib"]
 //                                     libraries the program may import, besides
 //                                     the standard one (paths from the project)
+//     "plugins": { "opencv": "1.0" }  the plugins the program imports
+//                                     (plugin/<name>), each with the version
+//                                     it needs, "major.minor" (qjsfx:plugins);
+//                                     copied into the manifest
 //   }
 //
 // A library project (qjsfx mklib) has 'modules' instead of 'main' and
@@ -77,6 +83,7 @@ const DEFAULTS = {
     window: undefined,
     desktop: undefined,
     libraries: [],
+    plugins: {},
     version: undefined,
     modules: undefined,
 };
@@ -93,6 +100,7 @@ const TYPES = {
     window: "object",
     desktop: "object",
     libraries: "array",
+    plugins: "object",
     version: "string",
     modules: "object",
 };
@@ -112,8 +120,13 @@ function isModuleName(name) {
 // The variables a path of "desktop" may start with.
 const DESKTOP_VARIABLES = ["executableFolder", "userAppDataFolder", "currentFolder", "rootFolder"];
 
-// The kinds of "desktop.permissions"; read and write hold paths.
-const PERMISSION_KINDS = ["read", "write", "net", "env"];
+// The kinds of "desktop.permissions"; read and write hold paths; those of
+// WHOLE_KINDS have no list, only true or false.
+const PERMISSION_KINDS = ["read", "write", "net", "env", "plugins", "camera"];
+const WHOLE_KINDS = ["camera"];
+
+// The version of a plugin: "major.minor".
+const VERSION_PATTERN = /^[0-9]+\.[0-9]+$/;
 
 /**
  * Checks a path of "desktop": it starts with a known variable (followed by
@@ -250,9 +263,13 @@ function checkDesktop(file, desktop) {
             throw new Error(`${file}: unknown permission '${where}' (known: ${PERMISSION_KINDS.join(", ")})`);
         }
 
-        // true / false, or a list of strings
+        // true / false, or a list of strings for a kind that has one
         if (typeof value === "boolean") {
             continue;
+        }
+
+        if (WHOLE_KINDS.includes(kind)) {
+            throw new Error(`${file}: '${where}' must be true or false`);
         }
 
         const isBadList = !Array.isArray(value) || value.some(item => typeof item !== "string");
@@ -265,6 +282,23 @@ function checkDesktop(file, desktop) {
             for (const path of value) {
                 checkDesktopPath(file, where, path, rootFolder !== undefined);
             }
+        }
+    }
+}
+
+/**
+ * Checks the "plugins" setting: names of plugins, each with a version
+ * "major.minor".
+ */
+function checkPlugins(file, plugins) {
+    for (const [name, version] of Object.entries(plugins)) {
+        if (!NAME_PATTERN.test(name)) {
+            throw new Error(`${file}: the plugin name '${name}' may only contain letters, digits, '.', '_' and '-'`);
+        }
+
+        const isVersion = typeof version === "string" && VERSION_PATTERN.test(version);
+        if (!isVersion) {
+            throw new Error(`${file}: 'plugins.${name}' must be a version "major.minor" (e.g. "1.0")`);
         }
     }
 }
@@ -314,6 +348,10 @@ export function loadProject(directory) {
     // the sections checked in detail
     if (settings.desktop !== undefined) {
         checkDesktop(file, settings.desktop);
+    }
+
+    if (settings.plugins !== undefined) {
+        checkPlugins(file, settings.plugins);
     }
 
     // libraries: paths

@@ -8,15 +8,18 @@
 // qjsfx: the tool of the project, on the model of qjsx's.
 //   qjsfx --version
 //   qjsfx <command> ...   the other commands, written in JS (tool/js/cli.js,
-//                         embedded as "qjsfx:cli")
+//                         embedded as "qjsfx:cli"); 'qjsfx exec' runs a
+//                         script of the disk (loadScriptModule)
 // The tool is QuickJS WITH its compiler: it compiles the programs into
 // packages, which qjsfx-run (no compiler) runs.
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "executable_path.h"
 #include "files.h"
 #include "jsbind.h"
+#include "memory.h"
 #include "modules.h"
 #include "program.h"
 #include "version.h"
@@ -61,6 +64,39 @@ bool startCommand(JSContext *ctx, void *) {
     return rt::evaluateMain(ctx, compiled, "<qjsfx>");
 }
 
+/**
+ * RunHooks::loadModule of the tool: a module given by its absolute path, read
+ * from the disk and compiled (the scripts of 'qjsfx exec' and what they
+ * import, which QuickJS names relative to them). nullptr with a pending
+ * exception for anything else, or a file that cannot be read.
+ */
+JSModuleDef *loadScriptModule(JSContext *ctx, const char *name, void *) {
+    // a path only: the other names are the tool's own modules
+    if (!files::isAbsolute(name)) {
+        JS_ThrowReferenceError(ctx, "could not load module '%s'", name);
+        return nullptr;
+    }
+
+    // its source
+    size_t size = 0;
+    uint8_t *source = files::readAll(name, &size);
+    if (source == nullptr) {
+        JS_ThrowReferenceError(ctx, "could not read the module %s: %s", name, strerror(errno));
+        return nullptr;
+    }
+
+    // compiled as a module, which QuickJS registers under its name
+    JSValue compiled = JS_Eval(ctx, (const char *)source, size, name, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+    memory::release(source);
+    if (JS_IsException(compiled)) {
+        return nullptr;
+    }
+
+    JSModuleDef *module = (JSModuleDef *)JS_VALUE_GET_PTR(compiled);
+    JS_FreeValue(ctx, compiled);
+    return module;
+}
+
 } // namespace
 
 /**
@@ -97,5 +133,6 @@ int main(int argc, char **argv) {
     // exception ends them
     rt::RunHooks hooks = {};
     hooks.exitOnUncaught = true;
+    hooks.loadModule = &loadScriptModule;
     return rt::runProgram(nullptr, &startCommand, nullptr, &hooks, argc, argv);
 }

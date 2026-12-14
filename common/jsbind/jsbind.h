@@ -18,7 +18,8 @@
 //   jsbind_value.h    js::Value, js::Function, js::Str, js::Bytes, js::Buffer,
 //                     js::Optional, js::Range, js::Args
 //   jsbind_convert.h  JS <-> C++ conversions, JS_ENUM, JS_STRUCT
-//   jsbind_class.h    JS_CLASS, JS_EXPORT, init(), js::keepAlive(), js::create()
+//   jsbind_class.h    JS_CLASS, JS_EXPORT, JS_GETTER, JS_STATIC, init(), js::keepAlive(),
+//                     js::create()
 //   jsbind_promise.h  js::Promise<T>, js::Resolver<T>
 //   jsbind_module.h   JS_MODULE, JS_GLOBALS, JS_FUNCTION, JS_ADD_CLASS
 #pragma once
