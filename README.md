@@ -39,7 +39,7 @@ export function draw(g) {
 
 On Windows with MinGW-w64 gcc, premake5, GNU make and CMake. The third-party libraries are in `3rdparty/`.
 
-The sources of SDL3 and OpenCV are submodules of git: get them once after cloning (`git submodule update --init --depth 1`). Every executable links SDL3 statically, and the plugin `opencv` links OpenCV statically: both are built once with CMake, before the first build of qjsfx, with the commands of [Getting started](doc/guide/getting-started.md#building-qjsfx).
+The sources of SDL3 and OpenCV are submodules of git: get them once after cloning (`sh scripts/update-submodules.sh`). Every executable links SDL3 statically, and the plugin `opencv` links OpenCV statically: both are built once with CMake, before the first build of qjsfx, with the commands of [Getting started](doc/guide/getting-started.md#building-qjsfx).
 
 wgpu-native comes built in `3rdparty/wgpu-native-29.0.1.1/lib`, from its sources in `3rdparty/wgpu-native-src` with only what qjsfx uses (Vulkan and Direct3D 12, shaders in WGSL, optimized for size: about 7 MB less in each executable). There is no need to build it again; `tools/build-wgpu.sh` says how. `WGPU_BACKEND=vulkan` or `dx12` chooses the back end at run time.
 

@@ -9,8 +9,10 @@ qjsfx is built with premake5, gcc, GNU make and CMake (the reference setup is Mi
 Their sources are submodules of git, each at the tag of its release (SDL `release-3.4.22`, OpenCV `4.14.0`). After cloning the repository, get them once:
 
 ```sh
-git submodule update --init --depth 1
+sh scripts/update-submodules.sh
 ```
+
+Run it again after a pull that moves a submodule (`git submodule update --init --depth 1`, from the root of the repository).
 
 The first is SDL3, which every executable links statically: it is built once from its sources, with CMake, before the first build of qjsfx (without it, the links fail). It is built without the parts qjsfx does not use (its 2D renderer, its GPU API, OpenGL and Vulkan, sensors, power, dialogs, tray), which makes each executable about 1 MB smaller; the gamepads and the camera stay:
 
