@@ -264,15 +264,29 @@ export function makeLibrary(directory, outputFile) {
  * bytes), 'entries' the content of the archive (Map(entry name -> bytes)).
  */
 export function readLibrary(file) {
+    // its entries; a damaged archive names the file
+    const archive = fs.readFileSync(file);
+    let entries;
+    try {
+        entries = readZip(archive);
+    } catch (error) {
+        throw new Error(`${file}: ${error.message}`);
+    }
+
     // its manifest
-    const entries = readZip(fs.readFileSync(file));
     const manifestBytes = entries.get("manifest.json");
     if (manifestBytes === undefined) {
         throw new Error(`${file}: not a library (no manifest.json)`);
     }
 
+    let manifest;
+    try {
+        manifest = JSON.parse(decoder.decode(manifestBytes));
+    } catch (error) {
+        throw new Error(`${file}: manifest.json: ${error.message}`);
+    }
+
     // a library, of a format this tool reads
-    const manifest = JSON.parse(decoder.decode(manifestBytes));
     if (manifest.kind !== "library") {
         throw new Error(`${file}: not a library (its manifest is not of kind "library")`);
     }

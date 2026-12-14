@@ -13,7 +13,7 @@ The engine is built on QuickJS (the JavaScript engine), WebGPU through wgpu-nati
 
 ## What a program can use
 
-Besides the standard ECMAScript objects and a few globals (`console`, timers, `TextEncoder` / `TextDecoder`, `crypto`, `process`), a program imports what it needs from modules:
+Besides the standard ECMAScript objects and a few globals (`console`, timers, `performance`, `TextEncoder` / `TextDecoder`, `crypto`, `process`), a program imports what it needs from modules:
 
 | Module | What it gives |
 |---|---|
@@ -22,6 +22,7 @@ Besides the standard ECMAScript objects and a few globals (`console`, timers, `T
 | `qjsfx/audio` | sounds (WAV, OGG, MP3, FLAC), the master volume, the clock of the mix for sounds in time |
 | `qjsfx/math3d` | 4 x 4 matrices for the camera and the placement of 3D models |
 | `sys/fs`, `sys/crypto` | files (within the permissions of the program), hashes and random bytes |
+| `sys/info` | what the machine is: system, processor, memory, GPU and its back end, present mode, build |
 | `stdlib/path` | paths, from the standard library |
 | `stdlib/ui` | a user interface in retained mode: pages, boxes, buttons, sliders, knobs, lists, text fields, gauges, a dark and a light theme |
 
@@ -41,8 +42,9 @@ qjsfx is for people who want to write small games, demos, tools with a graphical
 - [Audio](audio.md): loading sounds, playing them, voices, volume, pan and pitch, sounds at exact times.
 - [3D](3d.md): models imported from glTF, the camera, the light, the matrices of `qjsfx/math3d`.
 - [User interface](ui.md): `stdlib/ui`, the component library: pages, layout, controls, themes, events.
-- [System](system.md): the globals, `process`, files with `sys/fs`, `sys/crypto`, `stdlib/path`, permissions.
+- [System](system.md): the globals, `process`, `performance`, files with `sys/fs`, `sys/crypto`, `sys/info`, `stdlib/path`, permissions.
 - [Tools](tools.md): the `qjsfx` command line, the options of `qjsfx-run`, the frame rate panel, debugging in VS Code, the typings.
+- [Benchmarks](benchmarks.md): the scenarios of `examples/bench`, running a campaign, the metrics, the limits of the measures.
 
 ## Examples in the repository
 

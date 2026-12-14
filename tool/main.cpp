@@ -32,6 +32,12 @@ JSModuleDef *jsNewModule_compiler(JSContext *ctx, const char *moduleName);
  */
 JSModuleDef *jsNewModule_net(JSContext *ctx, const char *moduleName);
 
+/**
+ * Creates the native module "sys/executable" (executable_module.cpp,
+ * JS_MODULE): the icon of a game's executable.
+ */
+JSModuleDef *jsNewModule_executable(JSContext *ctx, const char *moduleName);
+
 namespace {
 
 // The main module of the tool: it imports the command line and runs the
@@ -77,6 +83,7 @@ int main(int argc, char **argv) {
     // the native modules of the tool, before any JS runtime is created
     rt::registerNativeModule("sys/compiler", &jsNewModule_compiler);
     rt::registerNativeModule("sys/net", &jsNewModule_net);
+    rt::registerNativeModule("sys/executable", &jsNewModule_executable);
 
     // commands written in C++: --version
     bool isVersion = argc >= 2 && strcmp(argv[1], "--version") == 0;

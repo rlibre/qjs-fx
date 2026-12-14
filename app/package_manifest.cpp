@@ -57,9 +57,14 @@ static void readBoolean(JSContext *ctx, JSValueConst object, const char *name, b
  * The build id and the window of a package: its manifest parsed from a
  * zero-terminated copy (JS_ParseJSON needs one).
  */
-void readManifest(const package::Reader *reader, char *buildId, size_t size, WindowSettings *window) {
+void readManifest(const package::Reader *reader, char *buildId, size_t size, WindowSettings *window,
+                  PackageIcon *icon) {
     buildId[0] = 0;
     *window = defaultWindowSettings();
+    if (icon != nullptr) {
+        *icon = PackageIcon{ nullptr, 0 };
+    }
+
     const package::Entry *entry = reader->find("manifest.json");
     if (entry == nullptr) {
         return;
@@ -86,6 +91,15 @@ void readManifest(const package::Reader *reader, char *buildId, size_t size, Win
     }
 
     JS_FreeValue(ctx, settings);
+
+    // the icon: the entry the manifest names, if the package has it
+    char iconEntry[128] = "";
+    readText(ctx, manifest, "icon", iconEntry, sizeof(iconEntry));
+    const package::Entry *iconFile = iconEntry[0] != 0 ? reader->find(iconEntry) : nullptr;
+    if (icon != nullptr && iconFile != nullptr) {
+        *icon = PackageIcon{ iconFile->data, iconFile->size };
+    }
+
     JS_FreeValue(ctx, manifest);
     JS_FreeContext(ctx);
     JS_FreeRuntime(runtime);

@@ -23,6 +23,7 @@
 import * as fs from "sys/fs";
 import { join } from "stdlib/path";
 import { TYPINGS } from "qjsfx:types";
+import { parseJsonc } from "qjsfx:util";
 
 const TYPES_FOLDER = ".qjsfx/types";          // in the project
 const TYPES_REFERENCE = "./.qjsfx/types";     // its entry in compilerOptions.types
@@ -67,56 +68,6 @@ function writeIfChanged(file, text) {
     if (current !== text) {
         fs.writeFileSync(file, text);
     }
-}
-
-/**
- * The JSON of a jsconfig.json / tsconfig.json, which may hold comments and
- * trailing commas (JSONC). Comments outside strings are removed, then commas
- * before '}' or ']'.
- */
-export function parseJsonc(text) {
-    let json = "";
-    let index = 0;
-
-    while (index < text.length) {
-        const character = text[index];
-        const next = text[index + 1];
-
-        // a string: copied whole, escapes included
-        if (character === "\"") {
-            let end = index + 1;
-
-            // a backslash and the character it escapes are skipped together
-            while (end < text.length && text[end] !== "\"") {
-                end += text[end] === "\\" ? 2 : 1;
-            }
-
-            json += text.slice(index, end + 1);
-            index = end + 1;
-            continue;
-        }
-
-        // a line comment, then a block comment: dropped
-        if (character === "/" && next === "/") {
-            const end = text.indexOf("\n", index);
-            index = end < 0 ? text.length : end;
-            continue;
-        }
-
-        if (character === "/" && next === "*") {
-            const end = text.indexOf("*/", index + 2);
-            index = end < 0 ? text.length : end + 2;
-            continue;
-        }
-
-        // anything else: copied
-        json += character;
-        index++;
-    }
-
-    // trailing commas
-    const withoutCommas = json.replace(/,(\s*[}\]])/g, "$1");
-    return JSON.parse(withoutCommas);
 }
 
 /**

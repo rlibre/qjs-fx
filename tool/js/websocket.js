@@ -129,21 +129,21 @@ export function encodeFrame(opcode, payload, mask) {
 }
 
 /**
- * Cuts a stream of bytes into frames: feed() the bytes as they come,
- * onFrame({ fin, opcode, payload }) is called for each complete frame (the
- * payload unmasked). Throws on a frame larger than MAX_MESSAGE.
+ * Cuts a stream of bytes into frames: feed() the bytes as they come, it
+ * returns the frames they complete. Throws on a frame larger than MAX_MESSAGE.
  */
 export class FrameParser {
     /**
-     * onFrame({ fin, opcode, payload }) receives each complete frame.
+     * A parser with nothing received yet.
      */
-    constructor(onFrame) {
-        this.onFrame = onFrame;
-        this.pending = new Uint8Array(0);
+    constructor() {
+        this.pending = new Uint8Array(0);   // start of a frame not complete yet
     }
 
     /**
-     * Gives received bytes; the end of an incomplete frame is kept for the next call.
+     * Gives received bytes; returns the frames they complete, in order:
+     * [{ fin, opcode, payload }] (the payload unmasked). The end of an
+     * incomplete frame is kept for the next call.
      */
     feed(bytes) {
         // append to what is left of the previous calls
@@ -152,20 +152,23 @@ export class FrameParser {
         joined.set(bytes, this.pending.length);
 
         // take every complete frame
+        const frames = [];
         let position = 0;
 
         for (;;) {
+            // the rest is not a whole frame: wait for more bytes
             const frame = readFrame(joined, position);
             if (frame === null) {
                 break;
             }
 
             position = frame.end;
-            this.onFrame({ fin: frame.fin, opcode: frame.opcode, payload: frame.payload });
+            frames.push({ fin: frame.fin, opcode: frame.opcode, payload: frame.payload });
         }
 
         // keep the start of the next frame
         this.pending = joined.slice(position);
+        return frames;
     }
 }
 
@@ -248,7 +251,7 @@ export class WebSocket {
         this.fragments = [];        // payloads of a message not finished yet
         this.closed = false;
         this.broken = false;        // a write failed: closing, nothing more is sent
-        this.parser = new FrameParser(frame => this.onFrame(frame));
+        this.parser = new FrameParser();      // the bytes received, cut into frames
 
         connection.onData(bytes => this.onData(bytes));
         connection.onClose(() => this.onConnectionClosed());
@@ -321,11 +324,22 @@ export class WebSocket {
      * Bytes received on the connection.
      */
     onData(bytes) {
+        // cut into frames; a frame too large: the peer is not a debugger we
+        // can serve
+        let frames;
         try {
-            this.parser.feed(bytes);
-        } catch (error) {
-            // a frame too large: the peer is not a debugger we can serve
+            frames = this.parser.feed(bytes);
+        } catch {
             this.connection.close();
+            return;
+        }
+
+        // each frame to its handler, outside the try: an exception of a
+        // handler is a bug, it goes to the loop like any other (qjsx
+        // 2026-12-09: it was taken for a frame too large, the connection
+        // closed, the error lost)
+        for (const frame of frames) {
+            this.onFrame(frame);
         }
     }
 

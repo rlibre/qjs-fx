@@ -4,7 +4,7 @@ A qjsfx project is a folder with a `qjsfx.json` file at its root. This page desc
 
 ## qjsfx.json
 
-`qjsfx.json` is a JSON object. Every setting is optional. A setting the tool does not know, or a value of the wrong type, fails the build with a message that names it.
+`qjsfx.json` is a JSON object; comments (`//`, `/* */`) and trailing commas are allowed, as in `jsconfig.json`. Every setting is optional. A setting the tool does not know, or a value of the wrong type, fails the build with a message that names it.
 
 A complete example of a program project:
 
@@ -17,6 +17,7 @@ A complete example of a program project:
     "output": "build/packages",
     "keep": 10,
     "debugPort": 9339,
+    "icon": "icon.png",
     "window": {
         "title": "Orbs",
         "width": 1280,
@@ -49,6 +50,7 @@ A complete example of a program project:
 | `output` | string | `"build/packages"` | The folder, relative to the project, where packages (and libraries) are written. |
 | `keep` | number | `10` | How many packages of the project are kept in `output`: the build removes the oldest ones (it always keeps at least one, and never the one it just made). |
 | `debugPort` | number | `9339` | The port of the debugger served by `qjsfx debug` (see [tools](tools.md#debugging-in-vs-code)). |
+| `icon` | string | none | The icon of the program: a square PNG of 16 to 256 pixels, relative to the project (see [icon](#icon)). Without it, the icon of qjsfx. |
 | `window` | object | see below | The window, when the program starts. |
 | `desktop` | object | none | The root folder of the program and what it may reach on the computer (see below). |
 | `libraries` | array of strings | `[]` | Paths of the `.qjslib` libraries the program may import, relative to the project, besides the standard library. |
@@ -59,6 +61,14 @@ The modules of the program are named by their path in the project (`"src/main.js
 
 ```js
 import { Game } from "./game.js";
+```
+
+### icon
+
+The icon of the program, a PNG file in the project. The build checks it (a square of 16 to 256 pixels a side) and puts it into the package. `qjsfx-run` and the executable give it to the window (its title bar and the taskbar); `qjsfx build --executable` also makes it the icon of the executable file, the one the Explorer shows. Give it at 256 x 256: Windows makes the small sizes from it. Without `icon`, the window and the executable show the icon of qjsfx (a "q" and a spark).
+
+```json
+{ "name": "orbs", "icon": "images/icon.png" }
 ```
 
 ### window

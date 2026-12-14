@@ -17,6 +17,7 @@
 // (qjsfx:build buildForExecutable).
 import * as fs from "sys/fs";
 import { join, dirname } from "stdlib/path";
+import { setIcon } from "sys/executable";
 
 const TRAILER_MAGIC = "QJSFXPKG";
 const TRAILER_SIZE = 16;
@@ -40,16 +41,28 @@ export function playerFile() {
 
 /**
  * Writes the executable of the project 'project' (loadProject) from the
- * bytes of its package 'packageBytes'. Returns { file, size }.
+ * bytes of its package 'packageBytes', with the icon 'icon' (readIcon()'s;
+ * null: the player's, qjsfx's). Returns { file, size }.
  */
-export function makeExecutable(project, packageBytes) {
+export function makeExecutable(project, packageBytes, icon = null) {
     // the player
     const player = playerFile();
     if (!fs.existsSync(player)) {
         throw new Error(`no player next to the tool (${player})`);
     }
 
-    const playerBytes = fs.readFileSync(player);
+    // its copy in the build folder of the project, given the game's icon:
+    // Windows writes it into the resources of the file, so before the
+    // package is appended (sys/executable)
+    const folder = join(project.directory, EXECUTABLE_FOLDER);
+    fs.mkdirSync(folder, { recursive: true });
+    const file = join(folder, executableName(project.name));
+    fs.writeFileSync(file, fs.readFileSync(player));
+    if (icon !== null) {
+        setIcon(file, icon.data, icon.side);
+    }
+
+    const playerBytes = fs.readFileSync(file);
 
     // the trailer: the magic, then the size of the package (64 bits, little
     // endian)
@@ -64,10 +77,7 @@ export function makeExecutable(project, packageBytes) {
     executable.set(packageBytes, playerBytes.length);
     executable.set(trailer, playerBytes.length + packageBytes.length);
 
-    // written into the build folder of the project
-    const folder = join(project.directory, EXECUTABLE_FOLDER);
-    fs.mkdirSync(folder, { recursive: true });
-    const file = join(folder, executableName(project.name));
+    // written over the copy
     fs.writeFileSync(file, executable);
     return { file, size };
 }

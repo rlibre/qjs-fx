@@ -16,6 +16,9 @@
 //     "output": "build/packages",     where packages are written
 //     "keep": 10,                     number of packages kept per project
 //     "debugPort": 9339,              port of the debugger server (qjsfx debug)
+//     "icon": "icon.png",             the icon of its window and of its
+//                                     executable: a square PNG, 16 to 256
+//                                     pixels (icon.js); none: qjsfx's
 //     "window": {                     the window, when the program starts
 //       "title": "orbs",              default: the name
 //       "width": 1280, "height": 720, its inside, pixels (1 to 16384)
@@ -59,6 +62,7 @@
 // qjsx's settings of the boards (target, env, data, twin) are not here.
 import * as fs from "sys/fs";
 import { join, basename, resolve } from "stdlib/path";
+import { parseJsonc } from "qjsfx:util";
 
 export const PROJECT_FILE = "qjsfx.json";
 
@@ -69,6 +73,7 @@ const DEFAULTS = {
     output: "build/packages",
     keep: 10,
     debugPort: 9339,
+    icon: undefined,
     window: undefined,
     desktop: undefined,
     libraries: [],
@@ -84,6 +89,7 @@ const TYPES = {
     output: "string",
     keep: "number",
     debugPort: "number",
+    icon: "string",
     window: "object",
     desktop: "object",
     libraries: "array",
@@ -289,7 +295,7 @@ export function loadProject(directory) {
 
     let settings;
     try {
-        settings = JSON.parse(fs.readFileSync(file, "utf8"));
+        settings = parseJsonc(fs.readFileSync(file, "utf8"));
     } catch (error) {
         throw new Error(`${file}: ${error.message}`);
     }

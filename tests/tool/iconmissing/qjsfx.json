@@ -1,0 +1,5 @@
+{
+    "name": "iconmissing",
+    "icon": "icon.png",
+    "window": { "width": 160, "height": 120 }
+}

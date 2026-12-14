@@ -219,8 +219,9 @@ int GameRunner::runPackage(const uint8_t *data, size_t size, const char *buildId
     // first frame
     char manifestId[64];
     WindowSettings window;
-    readManifest(&reader, manifestId, sizeof(manifestId), &window);
-    askWindow(_game->exchange, &window);
+    PackageIcon icon;
+    readManifest(&reader, manifestId, sizeof(manifestId), &window, &icon);
+    askWindow(_game->exchange, &window, icon.png, icon.size);
 
     // tell the tool which package starts (STARTED)
     _agent->sendStarted(buildId != nullptr ? buildId : manifestId);

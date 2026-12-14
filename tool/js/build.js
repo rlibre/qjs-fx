@@ -12,12 +12,14 @@
 // Package content (zip, entries stored):
 //   manifest.json          format, name, buildId, created, compiler, bytecode
 //                          (version), main, window, desktop, libraries[], natives[], scripts[],
-//                          bytes[] ({ path, size, hash } of each file imported as bytes)
+//                          bytes[] ({ path, size, hash } of each file imported as bytes),
+//                          icon (ICON_ENTRY when the project has one)
 //   bytecode/<name>.qbc    bytecode without debug info (what qjsfx-run runs):
 //                          no source text, positions nor variable names; the
 //                          module name and the function numbers stay
 //   debug/<name>.json      debug sidecar of the script
 //   names.bin              the names the bytecode is linked to (see linkModules)
+//   icon.png               the icon of the game ("icon" of qjsfx.json, icon.js)
 //   src/<path>             exact copy of the compiled source
 //   bytes/<path>           a file imported with { type: "bytes" }, as it is,
 //                          aligned on 8 bytes (qjsfx:bytes); <path> is its
@@ -60,6 +62,7 @@ import { sha256 } from "sys/crypto";
 import { writeZip } from "qjsfx:zip";
 import { matchFiles } from "qjsfx:glob";
 import { loadProject, PROJECT_FILE } from "qjsfx:project";
+import { readIcon, ICON_ENTRY } from "qjsfx:icon";
 import { hex, encodeText } from "qjsfx:util";
 import { compileModule, compilerId, BYTECODE_VERSION } from "qjsfx:compile";
 import { link, engineNames } from "sys/compiler";
@@ -336,7 +339,8 @@ function recordWithoutDebug(script) {
 /**
  * Compiles the project in 'directory' into the bytes of its package, with
  * the debug sidecars and the sources of its modules or not ('withDebug').
- * Returns { project, archive, buildId, scriptCount, warnings, notes }:
+ * Returns { project, archive, buildId, icon (readIcon()'s: null without
+ * one), scriptCount, warnings, notes }:
  *   - 'warnings' has one { file, kind, line, column } per use of eval() or of
  *     the Function constructor in a compiled module (qjsfx:compile,
  *     warningText);
@@ -349,6 +353,9 @@ function assemble(directory, withDebug) {
     if (project.modules !== undefined) {
         throw new Error(`${join(directory, PROJECT_FILE)} describes a library ('modules'): use 'qjsfx mklib'`);
     }
+
+    // its icon, if any: checked before anything is compiled
+    const icon = readIcon(project);
 
     // its sources, the main module among them
     const sources = matchFiles(directory, project.sources, project.exclude);
@@ -451,6 +458,11 @@ function assemble(directory, withDebug) {
         entries.push(bytesEntry(bytesFile));
     }
 
+    // the icon, as it is
+    if (icon !== null) {
+        entries.push({ name: ICON_ENTRY, data: icon.data });
+    }
+
     // the libraries actually used; one made by another compiler was compiled
     // again from its sources: say so
     const usedNames = new Set(scripts.map(script => script.library).filter(name => name !== undefined));
@@ -482,6 +494,10 @@ function assemble(directory, withDebug) {
 
     identity += `\nwindow:${JSON.stringify(project.window)}`;
 
+    if (icon !== null) {
+        identity += `\nicon:${hex(sha256(icon.data))}`;
+    }
+
     if (project.desktop !== undefined) {
         identity += `\ndesktop:${JSON.stringify(project.desktop)}`;
     }
@@ -504,11 +520,12 @@ function assemble(directory, withDebug) {
         natives: [...natives].sort(),
         scripts,
         bytes: bytesRecords,   // the files imported as bytes, entries bytes/<path>
+        icon: icon !== null ? ICON_ENTRY : undefined,   // the entry of the icon; left out without one
     };
     entries.unshift({ name: "manifest.json", data: encodeText(JSON.stringify(manifest, null, 1)) });
 
     const archive = writeZip(entries);
-    return { project, archive, buildId, scriptCount: scripts.length, warnings, notes };
+    return { project, archive, buildId, icon, scriptCount: scripts.length, warnings, notes };
 }
 
 /**
@@ -541,7 +558,7 @@ export function build(directory) {
 /**
  * The package of the project in 'directory' for an executable: without
  * debug sidecars nor sources, in memory only (no .qjspkg written). Returns
- * { project, archive, buildId, scriptCount, warnings, notes } (see
+ * { project, archive, buildId, icon, scriptCount, warnings, notes } (see
  * assemble()).
  */
 export function buildForExecutable(directory) {

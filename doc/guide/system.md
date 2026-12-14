@@ -1,9 +1,10 @@
 # System
 
 Besides drawing, sound and input, a program has a few globals (`console`, the
-timers, `TextEncoder` / `TextDecoder`, `crypto`, `process`) and three modules
-to reach the system: `sys/fs` for files, `sys/crypto` for hashes and random
-bytes, `stdlib/path` for paths. What a program may reach on the disk and in
+timers, `performance`, `TextEncoder` / `TextDecoder`, `crypto`, `process`)
+and four modules to reach the system: `sys/fs` for files, `sys/crypto` for
+hashes and random bytes, `sys/info` for what the machine is, `stdlib/path`
+for paths. What a program may reach on the disk and in
 the environment is limited by permissions, granted by the `desktop` section
 of `qjsfx.json` or by options of `qjsfx-run`.
 
@@ -56,6 +57,21 @@ export function keypressed(key) {
 
 In a game, movement belongs in `update(dt)`; timers suit things that happen
 later or now and then.
+
+### performance
+
+`performance.now()` gives the milliseconds since the program started, with a
+fraction below the millisecond: the clock counts nanoseconds. It is
+monotonic (it never goes back) and is the clock of the `dt` of `update`. Use
+it to time a piece of code: `Date.now()` follows the wall clock (it can jump
+when the system sets its time) and counts whole milliseconds. Only `now()`
+exists (no `timeOrigin`, `mark` or `measure`).
+
+```js
+const begin = performance.now();
+rebuildLevel();
+console.log(`level: ${(performance.now() - begin).toFixed(3)} ms`);
+```
 
 ### TextEncoder and TextDecoder
 
@@ -220,6 +236,33 @@ basename("saves/slot2.json", ".json");        // "slot2"
 
 The module also has a default export holding every function and constant:
 `import path from "stdlib/path"`.
+
+## The machine: sys/info
+
+`systemInfo()` tells what the program runs on, for measures that must say
+where they were made (the [benchmarks](benchmarks.md)). It needs no
+permission. What the system does not tell is `null`, never a guess.
+
+| Part | What it holds |
+|---|---|
+| `os` | `name` (as SDL names it: `"Windows"`...), `version` (Windows: `"10.0.26100"`; elsewhere the kernel's release) |
+| `cpu` | `name` (as the processor gives it; x86 only), `logicalCores` |
+| `memory` | `totalMB` |
+| `gpu` | the adapter WebGPU chose: `device`, `vendor`, `architecture`, `driver` (what the back end says of it; often `null` on Direct3D 12), `vendorId`, `deviceId`, `adapterType`, `backend` (`"vulkan"`, `"d3d12"`...); `null` without a GPU |
+| `display` | `presentMode` (`"fifo"`: waits for the vertical blank; `"immediate"` or `"mailbox"`: does not), `refreshRate` (Hz) |
+| `build` | `config` (`"Release"`, `"Debug"`, `"Profile"`), `compiler`, `architecture`, `qjsfx`, `quickjs` |
+
+`display` is the program's once its first frame is drawn: read it from
+`update` or `draw`, not in `load()`.
+
+```js
+import { systemInfo } from "sys/info";
+
+export function update() {
+    const info = systemInfo();
+    console.log(`${info.gpu?.device} (${info.gpu?.backend}), ${info.display.presentMode}`);
+}
+```
 
 ## Permissions
 

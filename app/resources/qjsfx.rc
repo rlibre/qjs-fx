@@ -2,4 +2,7 @@
 // so of a game made by `qjsfx build --executable`, a copy of the player):
 // compiled by windres (premake5.lua). The first icon of a file is the one
 // the Explorer shows. Written by hand; qjsfx.ico by tools/make-icon.ps1.
+// Language neutral: the tool replaces the icon of a game's executable in
+// that language (tool/executable_module.cpp).
+LANGUAGE 0, 0
 1 ICON "qjsfx.ico"

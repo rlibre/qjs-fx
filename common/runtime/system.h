@@ -24,6 +24,12 @@ namespace sys {
 int64_t monotonicMs();
 
 /**
+ * Nanoseconds of the same clock as monotonicMs (performance.now, the
+ * measures of the frames).
+ */
+uint64_t monotonicNs();
+
+/**
  * Stops the program after printing 'message' on stderr (abort). For what
  * nothing can go on after (out of memory).
  */
@@ -41,6 +47,29 @@ void sleepMs(int64_t milliseconds);
  * replace it by a reproducible sequence.
  */
 void randomBytes(void *buffer, size_t size);
+
+#ifdef QJSX_NATIVE_PROFILER
+// Measure (QJSX_NATIVE_PROFILER, the build 'premake5 ... --native-profiler',
+// Windows only; from qjsx, 2026-12-11): a sample of the native profiler that
+// is not an instruction address.
+const uint32_t NATIVE_SAMPLE_OUTSIDE = 0xFFFFFFF2;      // in a system library (a wait, I/O)
+const uint32_t NATIVE_SAMPLE_C_LIBRARY = 0xFFFFFFF3;    // in the C library (malloc, free, memcpy...)
+
+/**
+ * Starts sampling, every 'intervalUs' microseconds, the instruction address
+ * where the calling thread (the JS thread) is, into a new buffer of at most
+ * 'capacity' samples (the previous one is freed). JS thread. False when it
+ * cannot. A sample is the offset of the address from the base of the
+ * executable (64-bit addresses do not fit), or a NATIVE_SAMPLE_* marker.
+ */
+bool nativeProfileStart(int intervalUs, int capacity);
+
+/**
+ * Stops sampling. Returns the samples, valid until the next start; '*count'
+ * gets their number.
+ */
+const uint32_t *nativeProfileStop(int *count);
+#endif
 
 // How a thread is started.
 struct ThreadOptions {

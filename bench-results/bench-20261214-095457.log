@@ -1,0 +1,131 @@
+GPU: Intel(R) Iris(R) Xe Graphics
+back end: Vulkan
+surface format 27, present Immediate/Mailbox, 1 sample(s)
+qjsfx-run: waiting for the qjsfx tool on 127.0.0.1:5652
+js/loop 1000: 1384.2 fps (1351.4..1385.3), frame 0.67 ms p99 2.19, update 0.016 draw 0.001, render 0.661, 16.2 ns/op
+js/loop 10000: 1398.4 fps (1397.3..1401.8), frame 0.68 ms p99 1.50, update 0.135 draw 0.001, render 0.670, 13.5 ns/op
+js/loop 100000: 789.3 fps (738.0..790.5), frame 1.23 ms p99 1.88, update 1.186 draw 0.000, render 0.086, 11.9 ns/op
+js/math 1000: 1400.3 fps (1391.1..1422.6), frame 0.68 ms p99 1.61, update 0.127 draw 0.000, render 0.668, 127.3 ns/op
+js/math 10000: 781.1 fps (752.6..787.7), frame 1.27 ms p99 1.92, update 1.238 draw 0.000, render 0.101, 123.8 ns/op
+js/math 100000: 101.7 fps (100.1..104.0), frame 9.78 ms p99 11.15, update 9.714 draw 0.001, render 0.154, 97.1 ns/op
+js/alloc 1000: 1396.8 fps (1395.2..1401.8), frame 0.68 ms p99 1.51, update 0.201 draw 0.000, render 0.672, 201.3 ns/op
+js/alloc 10000: 565.6 fps (560.0..565.6), frame 1.75 ms p99 2.48, update 1.699 draw 0.000, render 0.085, 169.9 ns/op
+js/alloc 100000: 69.2 fps (68.8..70.0), frame 14.39 ms p99 15.73, update 14.310 draw 0.001, render 0.152, 143.1 ns/op
+js/array 1000: 1421.6 fps (1418.2..1425.0), frame 0.67 ms p99 1.53, update 0.078 draw 0.001, render 0.656, 77.5 ns/op
+js/array 10000: 1366.3 fps (1365.5..1368.8), frame 0.72 ms p99 1.02, update 0.670 draw 0.000, render 0.119, 67.0 ns/op
+js/array 100000: 188.2 fps (187.3..188.4), frame 5.26 ms p99 6.35, update 5.203 draw 0.001, render 0.120, 52.0 ns/op
+js/typed-array 1000: 1423.7 fps (1412.9..1426.2), frame 0.66 ms p99 1.47, update 0.044 draw 0.001, render 0.651, 44.0 ns/op
+js/typed-array 10000: 1369.5 fps (1369.4..1378.3), frame 0.69 ms p99 1.57, update 0.466 draw 0.001, render 0.682, 46.6 ns/op
+js/typed-array 100000: 279.7 fps (275.2..293.1), frame 3.46 ms p99 4.78, update 3.380 draw 0.001, render 0.113, 33.8 ns/op
+js/map 1000: 3361.8 fps (2983.1..3455.8), frame 0.27 ms p99 0.67, update 0.188 draw 0.000, render 0.248, 188.3 ns/op
+js/map 10000: 670.0 fps (667.6..680.1), frame 1.46 ms p99 2.21, update 1.383 draw 0.001, render 0.101, 138.3 ns/op
+js/map 100000: 67.8 fps (66.8..67.9), frame 14.60 ms p99 19.18, update 14.531 draw 0.001, render 0.204, 145.3 ns/op
+js/set 1000: 1360.0 fps (750.7..1376.6), frame 0.70 ms p99 1.48, update 0.185 draw 0.001, render 0.689, 184.8 ns/op
+js/set 10000: 674.8 fps (672.8..680.4), frame 1.44 ms p99 2.28, update 1.381 draw 0.000, render 0.094, 138.1 ns/op
+js/set 100000: 68.4 fps (66.9..69.7), frame 14.29 ms p99 22.91, update 14.211 draw 0.001, render 0.188, 142.1 ns/op
+js/object 1000: 1380.0 fps (1379.2..1381.6), frame 0.70 ms p99 1.47, update 0.180 draw 0.001, render 0.689, 180.2 ns/op
+js/object 10000: 771.6 fps (768.9..783.8), frame 1.27 ms p99 1.91, update 1.212 draw 0.001, render 0.086, 121.2 ns/op
+js/object 100000: 71.7 fps (65.9..76.6), frame 13.18 ms p99 22.31, update 13.126 draw 0.001, render 0.207, 131.3 ns/op
+js/calls 1000: 1383.0 fps (1380.9..1887.2), frame 0.68 ms p99 1.65, update 0.041 draw 0.001, render 0.667, 41.3 ns/op
+js/calls 10000: 1364.9 fps (1358.1..1368.5), frame 0.70 ms p99 1.56, update 0.421 draw 0.001, render 0.689, 42.1 ns/op
+js/calls 100000: 329.5 fps (325.5..334.4), frame 2.92 ms p99 4.14, update 2.855 draw 0.000, render 0.099, 28.6 ns/op
+js/vector-array 1000: 1431.9 fps (1377.3..1728.1), frame 0.66 ms p99 1.51, update 0.234 draw 0.001, render 0.655, 234.1 ns/op
+js/vector-array 10000: 581.6 fps (578.4..600.7), frame 1.70 ms p99 2.44, update 1.632 draw 0.000, render 0.086, 163.2 ns/op
+js/vector-array 100000: 69.5 fps (68.8..69.9), frame 14.35 ms p99 15.87, update 14.194 draw 0.001, render 0.164, 141.9 ns/op
+js/vector-object 1000: 1372.5 fps (1333.7..1377.2), frame 0.71 ms p99 1.32, update 0.643 draw 0.000, render 0.455, 643.3 ns/op
+js/vector-object 10000: 223.3 fps (214.6..233.0), frame 4.41 ms p99 6.00, update 4.347 draw 0.001, render 0.113, 434.7 ns/op
+js/vector-object 100000: 23.6 fps (23.3..23.6), frame 41.62 ms p99 48.69, update 41.527 draw 0.001, render 0.197, 415.3 ns/op
+sprites/static 100: 2063.0 fps (1710.6..2253.0), frame 0.46 ms p99 1.12, update 0.001 draw 0.014, render 0.448
+sprites/static 500: 1297.9 fps (1290.7..1303.2), frame 0.73 ms p99 1.53, update 0.001 draw 0.050, render 0.723
+sprites/static 1000: 1035.5 fps (1033.2..1040.0), frame 0.92 ms p99 1.80, update 0.001 draw 0.122, render 0.908
+sprites/static 5000: 1148.6 fps (1140.2..1171.0), frame 0.82 ms p99 1.50, update 0.001 draw 0.542, render 0.808
+sprites/static 10000: 601.5 fps (582.0..635.7), frame 1.50 ms p99 2.81, update 0.002 draw 1.221, render 1.386
+sprites/static 20000: 244.0 fps (238.0..279.4), frame 4.31 ms p99 7.66, update 0.002 draw 4.183, render 1.361
+sprites/static 50000: 139.4 fps (136.4..146.2), frame 6.80 ms p99 13.05, update 0.002 draw 5.871, render 6.624
+sprites/static 100000: 79.7 fps (77.5..81.1), frame 12.48 ms p99 14.21, update 0.002 draw 10.493, render 12.463
+sprites/animated 100: 3490.9 fps (2910.4..3836.0), frame 0.26 ms p99 0.77, update 0.001 draw 0.033, render 0.247
+sprites/animated 500: 2262.3 fps (2170.2..2263.9), frame 0.43 ms p99 0.92, update 0.001 draw 0.155, render 0.423
+sprites/animated 1000: 1894.3 fps (1871.6..1905.2), frame 0.50 ms p99 1.09, update 0.001 draw 0.296, render 0.488
+sprites/animated 5000: 763.9 fps (745.6..765.1), frame 1.29 ms p99 1.93, update 0.001 draw 1.222, render 0.225
+sprites/animated 10000: 413.7 fps (408.5..424.7), frame 2.36 ms p99 3.60, update 0.001 draw 2.262, render 0.353
+sprites/animated 20000: 228.8 fps (224.2..230.4), frame 4.27 ms p99 6.04, update 0.001 draw 4.181, render 0.602
+sprites/animated 50000: 91.9 fps (82.7..92.1), frame 10.79 ms p99 13.91, update 0.001 draw 10.642, render 1.338
+sprites/animated 100000: 47.1 fps (46.9..47.6), frame 21.07 ms p99 26.27, update 0.001 draw 20.933, render 2.379
+sprites/colors 100: 2788.6 fps (2736.9..3588.3), frame 0.32 ms p99 0.86, update 0.001 draw 0.038, render 0.310
+sprites/colors 500: 2028.9 fps (2027.0..2039.6), frame 0.47 ms p99 1.03, update 0.001 draw 0.190, render 0.456
+sprites/colors 1000: 1430.0 fps (1298.8..1553.3), frame 0.66 ms p99 1.50, update 0.001 draw 0.553, render 0.511
+sprites/colors 5000: 426.0 fps (312.4..469.9), frame 2.06 ms p99 3.86, update 0.001 draw 1.959, render 0.506
+sprites/colors 10000: 282.3 fps (265.7..294.4), frame 3.50 ms p99 4.96, update 0.001 draw 3.382, render 0.573
+sprites/colors 20000: 159.8 fps (158.4..159.9), frame 6.23 ms p99 7.68, update 0.001 draw 6.139, render 0.796
+sprites/colors 50000: 64.4 fps (59.8..65.0), frame 15.35 ms p99 21.23, update 0.001 draw 15.247, render 1.509
+sprites/colors 100000: 39.5 fps (36.8..40.0), frame 25.36 ms p99 33.81, update 0.001 draw 25.302, render 2.318
+sprites/blend-add 100: 1814.8 fps (1555.1..2383.9), frame 0.52 ms p99 1.41, update 0.001 draw 0.032, render 0.511
+sprites/blend-add 500: 1334.3 fps (1296.8..1341.2), frame 0.71 ms p99 1.80, update 0.001 draw 0.159, render 0.702
+sprites/blend-add 1000: 1659.4 fps (1539.7..1716.5), frame 0.55 ms p99 1.43, update 0.001 draw 0.303, render 0.540
+sprites/blend-add 5000: 727.5 fps (716.1..757.8), frame 1.35 ms p99 1.97, update 0.001 draw 1.287, render 0.249
+sprites/blend-add 10000: 337.7 fps (335.4..401.7), frame 2.87 ms p99 4.78, update 0.001 draw 2.764, render 0.508
+sprites/blend-add 20000: 185.0 fps (162.5..204.9), frame 5.42 ms p99 7.30, update 0.001 draw 5.313, render 0.756
+sprites/blend-add 50000: 89.4 fps (87.4..90.4), frame 10.96 ms p99 16.13, update 0.001 draw 10.809, render 1.342
+sprites/blend-add 100000: 49.6 fps (49.6..49.8), frame 20.06 ms p99 22.87, update 0.001 draw 19.935, render 2.224
+sprites/blend-multiply 100: 1490.0 fps (1398.3..1839.2), frame 0.66 ms p99 1.47, update 0.001 draw 0.028, render 0.647
+sprites/blend-multiply 500: 1145.1 fps (1142.1..1150.5), frame 0.81 ms p99 1.88, update 0.001 draw 0.140, render 0.806
+sprites/blend-multiply 1000: 1041.5 fps (1014.7..1052.9), frame 0.89 ms p99 2.02, update 0.001 draw 0.289, render 0.881
+sprites/blend-multiply 5000: 742.7 fps (734.3..752.0), frame 1.31 ms p99 2.00, update 0.001 draw 1.246, render 0.231
+sprites/blend-multiply 10000: 426.1 fps (419.5..426.5), frame 2.28 ms p99 3.39, update 0.001 draw 2.208, render 0.336
+sprites/blend-multiply 20000: 216.0 fps (209.3..227.0), frame 4.43 ms p99 7.49, update 0.001 draw 4.345, render 0.671
+sprites/blend-multiply 50000: 97.0 fps (95.5..97.5), frame 10.24 ms p99 13.73, update 0.001 draw 10.112, render 1.303
+sprites/blend-multiply 100000: 51.2 fps (51.0..51.2), frame 19.52 ms p99 21.71, update 0.001 draw 19.384, render 2.156
+sprites/textures-sorted 100: 1214.2 fps (1163.0..1214.7), frame 0.78 ms p99 1.76, update 0.001 draw 0.015, render 0.776
+sprites/textures-sorted 500: 984.7 fps (983.5..989.3), frame 0.96 ms p99 2.00, update 0.001 draw 0.061, render 0.953
+sprites/textures-sorted 1000: 797.7 fps (762.6..798.2), frame 1.20 ms p99 2.02, update 0.001 draw 0.138, render 1.191
+sprites/textures-sorted 5000: 1225.6 fps (1221.2..1227.7), frame 0.79 ms p99 1.31, update 0.001 draw 0.674, render 0.742
+sprites/textures-sorted 10000: 692.7 fps (690.7..701.4), frame 1.41 ms p99 1.96, update 0.001 draw 1.316, render 0.506
+sprites/textures-sorted 20000: 361.9 fps (357.8..367.2), frame 2.71 ms p99 3.68, update 0.001 draw 2.612, render 0.760
+sprites/textures-sorted 50000: 149.9 fps (149.4..150.9), frame 6.63 ms p99 8.06, update 0.001 draw 6.478, render 1.582
+sprites/textures-sorted 100000: 76.2 fps (75.8..76.4), frame 13.08 ms p99 15.15, update 0.001 draw 12.954, render 2.765
+sprites/textures-mixed 100: 2752.2 fps (2465.6..3119.9), frame 0.33 ms p99 0.85, update 0.001 draw 0.017, render 0.325
+sprites/textures-mixed 500: 1768.6 fps (1450.0..1768.6), frame 0.53 ms p99 1.45, update 0.001 draw 0.089, render 0.522
+sprites/textures-mixed 1000: 1505.6 fps (1492.9..1533.3), frame 0.61 ms p99 1.55, update 0.001 draw 0.156, render 0.606
+sprites/textures-mixed 5000: 383.7 fps (332.5..441.5), frame 2.49 ms p99 4.49, update 0.002 draw 0.750, render 2.470
+sprites/textures-mixed 10000: 226.8 fps (217.6..229.0), frame 4.31 ms p99 5.91, update 0.002 draw 1.302, render 4.293
+sprites/textures-mixed 20000: 106.4 fps (106.0..112.0), frame 9.02 ms p99 14.81, update 0.003 draw 2.719, render 8.979
+sprites/textures-mixed 50000: 40.5 fps (39.4..44.9), frame 22.20 ms p99 37.71, update 0.003 draw 6.684, render 22.209
+sprites/textures-mixed 100000: 23.5 fps (22.8..23.8), frame 42.22 ms p99 46.47, update 0.005 draw 13.982, render 42.190
+sprites/small 100: 2538.3 fps (1773.3..3206.3), frame 0.37 ms p99 0.88, update 0.001 draw 0.013, render 0.361
+sprites/small 500: 1401.2 fps (1399.0..1411.3), frame 0.69 ms p99 1.46, update 0.001 draw 0.057, render 0.680
+sprites/small 1000: 1329.0 fps (1297.1..1364.2), frame 0.71 ms p99 1.94, update 0.001 draw 0.116, render 0.705
+sprites/small 5000: 1378.9 fps (1259.7..1396.7), frame 0.68 ms p99 1.39, update 0.001 draw 0.528, render 0.664
+sprites/small 10000: 871.2 fps (798.1..892.9), frame 1.11 ms p99 1.99, update 0.001 draw 1.041, render 0.388
+sprites/small 20000: 481.0 fps (449.3..483.5), frame 2.03 ms p99 3.24, update 0.001 draw 1.959, render 0.718
+sprites/small 50000: 217.7 fps (213.5..223.1), frame 4.54 ms p99 6.16, update 0.001 draw 4.436, render 1.506
+sprites/small 100000: 103.9 fps (95.5..110.0), frame 9.58 ms p99 12.31, update 0.001 draw 9.474, render 2.798
+sprites/large 100: 2360.6 fps (2322.0..2394.4), frame 0.38 ms p99 1.11, update 0.001 draw 0.015, render 0.375
+sprites/large 500: 1001.2 fps (995.8..1011.6), frame 0.95 ms p99 1.89, update 0.001 draw 0.060, render 0.939
+sprites/large 1000: 567.0 fps (535.6..569.7), frame 1.70 ms p99 2.52, update 0.001 draw 0.136, render 1.690
+sprites/large 5000: 126.2 fps (125.7..128.3), frame 7.68 ms p99 9.94, update 0.002 draw 0.654, render 7.645
+sprites/large 10000: 66.4 fps (65.4..67.0), frame 15.09 ms p99 16.62, update 0.003 draw 1.171, render 15.145
+sprites/large 20000: 34.1 fps (33.8..34.5), frame 29.14 ms p99 32.51, update 0.002 draw 2.662, render 29.134
+ui/static 10: 3084.0 fps (2269.7..3342.0), frame 0.29 ms p99 0.96, update 0.001 draw 0.085, render 0.284
+ui/static 100: 1327.2 fps (1321.9..1334.8), frame 0.69 ms p99 1.37, update 0.001 draw 0.574, render 0.567
+ui/static 1000: 258.4 fps (239.3..267.5), frame 3.81 ms p99 5.40, update 0.001 draw 3.741, render 0.879
+ui/grid 10: 1243.3 fps (1186.0..1256.4), frame 0.76 ms p99 2.08, update 0.001 draw 0.076, render 0.746
+ui/grid 100: 1168.6 fps (1156.4..1183.9), frame 0.79 ms p99 2.59, update 0.001 draw 0.369, render 0.777
+ui/grid 1000: 323.0 fps (317.5..339.0), frame 2.99 ms p99 5.37, update 0.001 draw 2.926, render 0.342
+ui/build 10: 1401.5 fps (1387.5..1502.4), frame 0.66 ms p99 1.75, update 0.132 draw 0.435, render 0.361
+ui/build 100: 316.7 fps (281.6..318.3), frame 3.05 ms p99 5.44, update 0.589 draw 2.367, render 0.227
+ui/build 1000: 37.4 fps (35.9..41.7), frame 26.46 ms p99 30.54, update 5.940 draw 20.342, render 0.921
+ui/text-update 10: 1258.4 fps (1257.2..1264.4), frame 0.77 ms p99 1.65, update 0.009 draw 0.225, render 0.762
+ui/text-update 100: 732.4 fps (718.8..741.5), frame 1.34 ms p99 1.89, update 0.018 draw 1.278, render 0.208
+ui/text-update 1000: 98.7 fps (95.9..98.7), frame 10.08 ms p99 11.81, update 0.120 draw 9.881, render 0.827
+ui/relayout 10: 1242.7 fps (1211.1..1268.3), frame 0.77 ms p99 1.90, update 0.002 draw 0.227, render 0.762
+ui/relayout 100: 719.1 fps (689.9..724.8), frame 1.37 ms p99 2.00, update 0.002 draw 1.318, render 0.212
+ui/relayout 1000: 100.2 fps (99.6..100.9), frame 9.94 ms p99 11.61, update 0.002 draw 9.826, render 0.800
+ui/events 10: 1268.7 fps (1267.5..1269.5), frame 0.77 ms p99 1.65, update 0.147 draw 0.077, render 0.760
+ui/events 100: 960.9 fps (863.9..968.3), frame 1.00 ms p99 1.69, update 0.495 draw 0.451, render 0.278
+ui/events 1000: 107.4 fps (105.0..109.3), frame 8.18 ms p99 16.87, update 2.415 draw 5.439, render 0.845
+ui/list 10: 2231.3 fps (1929.4..2264.6), frame 0.42 ms p99 0.92, update 0.021 draw 0.083, render 0.416
+ui/list 100: 2131.0 fps (1885.8..2135.6), frame 0.44 ms p99 1.00, update 0.024 draw 0.131, render 0.432
+ui/list 1000: 1786.4 fps (1754.4..1850.0), frame 0.49 ms p99 1.43, update 0.034 draw 0.167, render 0.476
+skipped sprites/large 50000: over the variant's limit of 20000 sprites
+skipped sprites/large 100000: over the variant's limit of 20000 sprites
+written C:/Sandbox/qjsfx/temp/bench-full/bench-20261214-100931-all.json, C:/Sandbox/qjsfx/temp/bench-full/bench-20261214-100931-all.csv

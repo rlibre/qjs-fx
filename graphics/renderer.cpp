@@ -17,6 +17,7 @@
 #include "memory.h"
 #include "renderer3d.h"
 #include "shader.h"
+#include "system.h"
 
 // The frames the GPU may hold between their drawing and their showing: 1,
 // the least latency (user, 2026-12-07: with wgpu's default of 2, a list's
@@ -924,15 +925,32 @@ bool acquireSurface(Renderer *renderer) {
 }
 
 /**
- * Draws and shows a frame.
+ * Milliseconds from 'from' to 'to' (sys::monotonicNs).
  */
-bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) {
+static double millisecondsBetween(uint64_t from, uint64_t to) {
+    return (double)(to - from) / 1e6;
+}
+
+/**
+ * Draws and shows a frame, the times of its parts into *times (when given).
+ */
+bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath, DrawTimes *times) {
     const Gpu *gpu = renderer->gpu;
+
+    // the times of its parts: 0 each until measured (nowhere to put them:
+    // measured all the same, into a local)
+    DrawTimes local = {};
+    DrawTimes *measured = times != nullptr ? times : &local;
+    *measured = DrawTimes{};
+    uint64_t begin = sys::monotonicNs();
 
     // the texture of this frame: taken ahead, else now
     if (!acquireSurface(renderer)) {
         return false;
     }
+
+    uint64_t acquired = sys::monotonicNs();
+    measured->acquireMs = millisecondsBetween(begin, acquired);
 
     WGPUSurfaceTexture surfaceTexture = WGPU_SURFACE_TEXTURE_INIT;
     surfaceTexture.texture = renderer->acquired;
@@ -966,6 +984,9 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
         wgpuQueueWriteBuffer(gpu->queue, renderer->paramsBuffer, 0, frame->shaderParams,
                              (size_t)frame->paramsCount * SHADER_PARAMS_BYTES);
     }
+
+    uint64_t uploaded = sys::monotonicNs();
+    measured->uploadMs = millisecondsBetween(acquired, uploaded);
 
     // where the passes draw: the surface's texture, or multisampled the
     // MSAA texture (resolved into the surface's by the last pass)
@@ -1063,6 +1084,8 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
     wgpuRenderPassEncoderRelease(pass);
     wgpuCommandEncoderRelease(encoder);
     wgpuTextureViewRelease(surfaceView);
+    uint64_t submitted = sys::monotonicNs();
+    measured->encodeMs = millisecondsBetween(uploaded, submitted);
 
     // the capture, when asked and possible
     if (capturePath != nullptr && renderer->canCapture) {
@@ -1072,5 +1095,6 @@ bool drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath) 
     // shown
     wgpuSurfacePresent(gpu->surface);
     wgpuTextureRelease(surfaceTexture.texture);
+    measured->presentMs = millisecondsBetween(submitted, sys::monotonicNs());
     return true;
 }

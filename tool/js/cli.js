@@ -165,11 +165,23 @@ function reportBuild(result) {
 }
 
 /**
+ * The last line of qjsfx build and qjsfx mklib: the version of qjsfx and the
+ * time the command took, in seconds ('start': Date.now() when it began).
+ */
+function printVersionAndTime(start) {
+    const seconds = (Date.now() - start) / 1000;
+    console.log(`  qjsfx ${qjsfxVersion}, ${seconds.toFixed(2)} s`);
+}
+
+/**
  * qjsfx build: the package of the project; with --executable the game as
  * one executable instead (its package, without debug information nor
  * sources, appended to the player; no .qjspkg written).
  */
 function buildCommand(args) {
+    // the whole command is timed, the typings included
+    const start = Date.now();
+
     const { options, positional } = parseArguments(args, { flags: ["executable"] });
     if (positional.length > 1) {
         throw new Error("usage: qjsfx build [directory] [--executable]");
@@ -183,9 +195,10 @@ function buildCommand(args) {
     if (options.executable) {
         const result = buildForExecutable(directory);
         reportBuild(result);
-        const executable = makeExecutable(result.project, result.archive);
+        const executable = makeExecutable(result.project, result.archive, result.icon);
         console.log(`built ${executable.file}`);
         console.log(`  ${result.scriptCount} module(s), ${executable.size} bytes, build ${result.buildId.slice(0, 12)}`);
+        printVersionAndTime(start);
         return 0;
     }
 
@@ -194,6 +207,7 @@ function buildCommand(args) {
     reportBuild(result);
     console.log(`built ${result.file}`);
     console.log(`  ${result.scriptCount} module(s), ${result.size} bytes, build ${result.buildId.slice(0, 12)}`);
+    printVersionAndTime(start);
     return 0;
 }
 
@@ -201,6 +215,9 @@ function buildCommand(args) {
  * qjsfx mklib: the .qjslib of a library project.
  */
 function mklibCommand(args) {
+    // the whole command is timed
+    const start = Date.now();
+
     const { options, positional } = parseArguments(args, { values: ["output"] });
     if (positional.length > 1) {
         throw new Error("usage: qjsfx mklib [directory] [--output <file>]");
@@ -210,6 +227,7 @@ function mklibCommand(args) {
     printWarnings(result.warnings);
     console.log(`built ${result.file}`);
     console.log(`  library ${result.name} ${result.version}, ${result.moduleCount} module(s), ${result.size} bytes`);
+    printVersionAndTime(start);
     return 0;
 }
 

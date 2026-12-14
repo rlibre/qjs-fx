@@ -86,3 +86,9 @@ JSValue          newGraphicsObject(JSContext *ctx);
  * window's size and display scale this frame).
  */
 void             setGraphicsSize(JSValueConst graphics, int width, int height, float pixelRatio);
+
+/**
+ * Sets 'frameNumber' of the drawing object: the number of the frame being
+ * built (the game calls it at the start of each frame it builds).
+ */
+void             setGraphicsFrameNumber(uint64_t number);

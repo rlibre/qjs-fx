@@ -183,6 +183,65 @@ declare module "stdlib/ui" {
     const defaultTheme: Theme;
 
     /**
+     * The colors a theme is painted with (makeTheme): each [r, g, b, a?]
+     * from 0 to 1; thumbBorder may be null (no ring around a slider's knob).
+     */
+    interface Palette {
+        /** The background of the window (ui.background). */
+        screen: Color;
+        /** The text; dimText: a disabled or secondary one. */
+        text: Color;
+        dimText: Color;
+        /** The text over the accent or a solid (a button, a line selected). */
+        onAccent: Color;
+        /** The inside of a field, a list, a checkbox. */
+        field: Color;
+        /** A menu, a popup list, a tab hovered; raisedHover: the borders. */
+        raised: Color;
+        raisedHover: Color;
+        /** The rail of a slider or a switch, a knob's arc; trackHover: hovered. */
+        track: Color;
+        trackHover: Color;
+        /** The knob of a slider or a switch; thumbHover: a slider's, hovered. */
+        thumb: Color;
+        thumbHover: Color;
+        /** The ring around a slider's knob; null: none. */
+        thumbBorder: Color | null;
+        /** The mark of a Knob. */
+        mark: Color;
+        /** What shows a value (a slider's fill, a box checked, a knob's arc), and its states. */
+        accent: Color;
+        accentHover: Color;
+        accentActive: Color;
+        /** What carries text over a color (a button, a line selected), and its states. */
+        solid: Color;
+        solidHover: Color;
+        solidActive: Color;
+        /** The focus ring, a border hovered. */
+        focus: Color;
+        /** What shows a value, disabled. */
+        disabled: Color;
+        /** A gauge's zones: optimum, next to it, far. */
+        success: Color;
+        warning: Color;
+        danger: Color;
+        /** The background of a dialog. */
+        dialog: Color;
+        /** The background of a tooltip, its text. */
+        tooltip: Color;
+        tooltipText: Color;
+        /** The scroll indicator of a ScrollView. */
+        indicator: Color;
+    }
+
+    /**
+     * A theme of the same shapes, sizes and states as darkTheme and
+     * lightTheme, painted with the colors of 'palette': a program's own
+     * colors without writing every entry.
+     */
+    function makeTheme(palette: Palette): Theme;
+
+    /**
      * The options every component takes.
      */
     interface ComponentOptions {

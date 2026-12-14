@@ -1,0 +1,7 @@
+{
+    // read as JSONC (tool/js/util.js parseJsonc): this comment and the
+    // trailing commas below are part of the test
+    "name": "engine",
+    "libraries": ["../assert/build/test.qjslib"],
+    "window": { "width": 160, "height": 120, "title": "test engine", },
+}

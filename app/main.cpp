@@ -48,6 +48,7 @@
 #include "game_runner.h"
 #include "gpu_device.h"
 #include "graphics_module.h"
+#include "info_module.h"
 #include "input_module.h"
 #include "math3d_module.h"
 #include "memory.h"
@@ -240,7 +241,7 @@ static SDL_Window *createWindow(const StartPackage *start) {
     if (hasPackage) {
         char buildId[64];
         WindowSettings settings;
-        readManifest(&reader, buildId, sizeof(buildId), &settings);
+        readManifest(&reader, buildId, sizeof(buildId), &settings, nullptr);
         SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
         return SDL_CreateWindow(settings.title, settings.width, settings.height, flags);
     }
@@ -323,6 +324,8 @@ int main(int argc, char **argv) {
     registerInputModule();
     registerMath3dModule();
     registerAudioModule();
+    registerInfoModule(&exchange);
+    readGpuInfo(gpu.adapter);
 
     // the sound: without a device, the programs run silent (newSound fails)
     startAudio();

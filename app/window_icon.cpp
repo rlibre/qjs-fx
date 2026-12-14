@@ -5,10 +5,13 @@
  *    |_| |__/                    SPDX-License-Identifier: MIT (see LICENSE)
  */
 
-// The default icon of the windows. The PNGs are decoded by lodepng straight
-// to RGBA with its alpha as is (SDL wants it so; the images of the engine are
-// premultiplied, which would darken the soft edges): they are files of
-// qjsfx, compiled in, not files of a program (png_image.cpp checks those).
+// The icons of the windows: the default one, or a game's. The PNGs are
+// decoded by lodepng straight to RGBA with its alpha as is (SDL wants it so;
+// the images of the engine are premultiplied, which would darken the soft
+// edges). The default one is made of files of qjsfx, compiled in; a game's
+// comes from its package: its header is read first (its size, at most
+// WINDOW_ICON_MAX_SIDE a side, square) before anything is decoded, as
+// png_image.cpp does for the images of a program.
 
 #include "window_icon.h"
 
@@ -62,6 +65,22 @@ void freeIcon(DecodedIcon *icon) {
 } // namespace
 
 /**
+ * True when the PNG 'png' says it is a square of at most
+ * WINDOW_ICON_MAX_SIDE pixels (its header only).
+ */
+static bool isIconSized(const uint8_t *png, size_t size) {
+    LodePNGState state;
+    lodepng_state_init(&state);
+    unsigned width = 0;
+    unsigned height = 0;
+    unsigned failure = lodepng_inspect(&width, &height, &state, png, size);
+    lodepng_state_cleanup(&state);
+
+    bool square = width == height && width > 0;
+    return failure == 0 && square && width <= WINDOW_ICON_MAX_SIDE;
+}
+
+/**
  * The largest size given to the window, the others as its alternate images.
  */
 void setDefaultWindowIcon(SDL_Window *window) {
@@ -86,4 +105,24 @@ void setDefaultWindowIcon(SDL_Window *window) {
     for (int i = 0; i < count; i++) {
         freeIcon(&icons[i]);
     }
+}
+
+/**
+ * The game's PNG checked, decoded and given to the window.
+ */
+bool setWindowIconPng(SDL_Window *window, const uint8_t *png, size_t size) {
+    // its header first: a square, not too large
+    if (!isIconSized(png, size)) {
+        return false;
+    }
+
+    // decoded, given (SDL keeps its own copy), freed
+    DecodedIcon icon;
+    bool decoded = decodeIcon(IconPng{ png, size }, &icon);
+    if (decoded) {
+        SDL_SetWindowIcon(window, icon.surface);
+    }
+
+    freeIcon(&icon);
+    return decoded;
 }

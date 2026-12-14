@@ -20,6 +20,8 @@ const FLAG_UTF8_NAMES = 0x0800;
 const METHOD_STORED = 0;
 const DOS_TIME = 0;
 const DOS_DATE = (0 << 9) | (1 << 5) | 1;   // 1980-01-01
+const LOCAL_HEADER_SIZE = 30;           // bytes of a local header, before its name
+const CENTRAL_HEADER_SIZE = 46;         // bytes of a central directory record, before its name
 
 // CRC-32 of zip (reflected polynomial 0xedb88320): the remainder of each
 // byte value, computed once
@@ -168,31 +170,51 @@ export function readZip(bytes) {
     const entries = new Map();
 
     for (let i = 0; i < count; i++) {
-        // read one record of the central directory
+        // a record cut by the end of the file
+        if (position + CENTRAL_HEADER_SIZE > bytes.length) {
+            throw new Error("the archive is truncated");
+        }
+
+        // a record of the central directory starts with its signature
         if (view.getUint32(position, true) !== SIGNATURE_CENTRAL) {
             throw new Error("invalid central directory");
         }
 
+        // read it: the entry must be stored, not compressed
         const method = view.getUint16(position + 10, true);
         const size = view.getUint32(position + 20, true);
         const nameLength = view.getUint16(position + 28, true);
         const extraLength = view.getUint16(position + 30, true);
         const commentLength = view.getUint16(position + 32, true);
         const localOffset = view.getUint32(position + 42, true);
-        const name = decoder.decode(bytes.subarray(position + 46, position + 46 + nameLength));
+        const nameStart = position + CENTRAL_HEADER_SIZE;
+        const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength));
         if (method !== METHOD_STORED) {
             throw new Error(`${name}: compressed entries are not supported`);
+        }
+
+        // a local header cut by the end of the file
+        if (localOffset + LOCAL_HEADER_SIZE > bytes.length) {
+            throw new Error("the archive is truncated");
         }
 
         // the data follows the local header, whose name and extra field
         // lengths may differ from the central record's
         const localNameLength = view.getUint16(localOffset + 26, true);
         const localExtraLength = view.getUint16(localOffset + 28, true);
-        const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
-        entries.set(name, bytes.subarray(dataOffset, dataOffset + size));
+        const dataOffset = localOffset + LOCAL_HEADER_SIZE + localNameLength + localExtraLength;
+        const dataEnd = dataOffset + size;
+
+        // data cut by the end of the file
+        if (dataEnd > bytes.length) {
+            throw new Error(`${name}: the archive is truncated`);
+        }
+
+        // the entry: a view on the bytes of the archive, not a copy
+        entries.set(name, bytes.subarray(dataOffset, dataEnd));
 
         // next record
-        position += 46 + nameLength + extraLength + commentLength;
+        position += CENTRAL_HEADER_SIZE + nameLength + extraLength + commentLength;
     }
 
     return entries;

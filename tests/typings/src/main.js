@@ -20,6 +20,7 @@ import * as path from "stdlib/path";
 import * as ui from "stdlib/ui";
 import * as crypto from "sys/crypto";
 import * as fs from "sys/fs";
+import * as info from "sys/info";
 import typingsFile from "../.qjsfx/types/index.d.ts" with { type: "bytes" };
 
 const t = new Tests("typings");
@@ -34,6 +35,7 @@ const MODULES = {
     "stdlib/ui": ui,
     "sys/crypto": crypto,
     "sys/fs": fs,
+    "sys/info": info,
 };
 
 // A declaration with something at run time, at the top level of a module

@@ -38,8 +38,8 @@ public:
     /**
      * Refused: nothing is installed.
      */
-    bool             beginUpload(size_t) override {
-        return false;
+    agent::UploadStart beginUpload(size_t) override {
+        return agent::UploadStart::Failed;
     }
 
     /**

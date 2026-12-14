@@ -220,12 +220,19 @@ export const OBJECT_KIND = {
 export const PROPERTY = { WRITABLE: 1, ENUMERABLE: 2, CONFIGURABLE: 4, ACCESSOR: 8 };
 
 /**
+ * The bytes the stops of one function take in DATA of SET_STOPS: 6 of
+ * header, 4 per offset.
+ */
+export function stopsSize(entry) {
+    return 6 + entry.offsets.length * 4;
+}
+
+/**
  * DATA of SET_STOPS: [{ number, offsets: [pc...] }] -> bytes
  * (for each function: u16 number, u32 count, count x u32 offsets, big endian).
  */
 export function encodeStops(functions) {
-    // 6 bytes of header per function, 4 per offset
-    const size = functions.reduce((total, entry) => total + 6 + entry.offsets.length * 4, 0);
+    const size = functions.reduce((total, entry) => total + stopsSize(entry), 0);
     const bytes = new Uint8Array(size);
     const view = new DataView(bytes.buffer);
     let position = 0;
@@ -260,7 +267,7 @@ export function splitStops(functions, maxBytes) {
 
     for (const entry of functions) {
         // a function too large for one message cannot be sent at all
-        const entrySize = 6 + entry.offsets.length * 4;
+        const entrySize = stopsSize(entry);
         if (entrySize > maxBytes) {
             throw new Error(`function ${entry.number} has ${entry.offsets.length} stops: `
                 + `more than one message of the device holds (${maxBytes} bytes)`);

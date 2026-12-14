@@ -48,12 +48,19 @@ void initExchange(FrameExchange *exchange) {
     exchange->cursor = CURSOR_DEFAULT;
     exchange->mouseConfined = false;
     exchange->window = defaultWindowSettings();
+    exchange->windowIcon = nullptr;
+    exchange->windowIconSize = 0;
     exchange->windowAsked = false;
     exchange->retired = nullptr;
     exchange->retiredCount = 0;
     exchange->retiredRoom = 0;
     exchange->clipboard = nullptr;
     exchange->clipboardToSet = nullptr;
+    exchange->timings = (FrameTiming *)memory::allocate(FRAME_TIMING_COUNT * sizeof(FrameTiming));
+    exchange->timingsWritten = 0;
+    exchange->timingsRead = 0;
+    exchange->presentMode = 0;
+    exchange->refreshRate = 0;
 }
 
 /**
@@ -65,6 +72,8 @@ void freeExchange(FrameExchange *exchange) {
     memory::release(exchange->retired);
     memory::release(exchange->clipboard);
     memory::release(exchange->clipboardToSet);
+    memory::release(exchange->windowIcon);
+    memory::release(exchange->timings);
 
     if (exchange->mailbox != nullptr) {
         exchange->mailbox->release();
@@ -84,6 +93,9 @@ void connectExchange(FrameExchange *exchange, rt::Mailbox *mailbox, rt::SourceId
     exchange->mailbox = mailbox;
     exchange->source = source;
     exchange->runNumber++;
+
+    // the times of the frames of the runs before are not this program's
+    exchange->timingsRead = exchange->timingsWritten;
     exchange->signal.unlock();
 }
 
@@ -109,9 +121,20 @@ void disconnectExchange(FrameExchange *exchange) {
 /**
  * The window of the program starting.
  */
-void askWindow(FrameExchange *exchange, const WindowSettings *settings) {
+void askWindow(FrameExchange *exchange, const WindowSettings *settings, const uint8_t *iconPng, size_t iconSize) {
+    // a copy of the icon: the package may go before the render thread takes it
+    uint8_t *icon = nullptr;
+    if (iconPng != nullptr) {
+        icon = (uint8_t *)memory::allocate(iconSize);
+        memcpy(icon, iconPng, iconSize);
+    }
+
+    // in place of a request not taken yet (its icon freed)
     exchange->signal.lock();
+    memory::release(exchange->windowIcon);
     exchange->window = *settings;
+    exchange->windowIcon = icon;
+    exchange->windowIconSize = iconSize;
     exchange->windowAsked = true;
     exchange->signal.unlock();
 }
@@ -165,6 +188,47 @@ void handOverFrame(FrameExchange *exchange) {
     exchange->ready = built;
     exchange->signal.unlock();
     exchange->signal.notify();
+}
+
+/**
+ * The number of the frame being built.
+ */
+uint64_t buildingFrameNumber(FrameExchange *exchange) {
+    return exchange->nextNumber;
+}
+
+/**
+ * The times of the frames drawn since the last call.
+ */
+int takeFrameTimings(FrameExchange *exchange, FrameTiming *out, uint64_t *lost) {
+    exchange->signal.lock();
+
+    // past FRAME_TIMING_COUNT unread, the oldest were overwritten: lost
+    uint64_t unread = exchange->timingsWritten - exchange->timingsRead;
+    uint64_t overwritten = unread > FRAME_TIMING_COUNT ? unread - FRAME_TIMING_COUNT : 0;
+    uint64_t first = exchange->timingsRead + overwritten;
+    int count = (int)(exchange->timingsWritten - first);
+
+    // the others copied, the oldest first; all of them read from now
+    for (int i = 0; i < count; i++) {
+        out[i] = exchange->timings[(first + i) % FRAME_TIMING_COUNT];
+    }
+
+    exchange->timingsRead = exchange->timingsWritten;
+    exchange->signal.unlock();
+
+    *lost = overwritten;
+    return count;
+}
+
+/**
+ * How the frames are shown now.
+ */
+void displayShown(FrameExchange *exchange, int *presentMode, float *refreshRate) {
+    exchange->signal.lock();
+    *presentMode = exchange->presentMode;
+    *refreshRate = exchange->refreshRate;
+    exchange->signal.unlock();
 }
 
 /**
@@ -295,11 +359,15 @@ bool postToGame(FrameExchange *exchange, int kind, void *data, size_t size, uint
 /**
  * The window asked for, once.
  */
-bool takeWindowRequest(FrameExchange *exchange, WindowSettings *settings) {
+bool takeWindowRequest(FrameExchange *exchange, WindowSettings *settings, uint8_t **iconPng, size_t *iconSize) {
     exchange->signal.lock();
     bool asked = exchange->windowAsked;
     if (asked) {
+        // the settings, and the icon given to the caller
         *settings = exchange->window;
+        *iconPng = exchange->windowIcon;
+        *iconSize = exchange->windowIconSize;
+        exchange->windowIcon = nullptr;
         exchange->windowAsked = false;
     }
 
@@ -366,6 +434,26 @@ int takeReadyFrame(FrameExchange *exchange, int64_t timeoutMs, bool *finished) {
     *finished = exchange->jsFinished;
     exchange->signal.unlock();
     return index;
+}
+
+/**
+ * How the frames are shown from now.
+ */
+void setDisplayShown(FrameExchange *exchange, int presentMode, float refreshRate) {
+    exchange->signal.lock();
+    exchange->presentMode = presentMode;
+    exchange->refreshRate = refreshRate;
+    exchange->signal.unlock();
+}
+
+/**
+ * Records the times of a frame drawn (over the oldest when the ring is full).
+ */
+void recordFrameTiming(FrameExchange *exchange, const FrameTiming *timing) {
+    exchange->signal.lock();
+    exchange->timings[exchange->timingsWritten % FRAME_TIMING_COUNT] = *timing;
+    exchange->timingsWritten++;
+    exchange->signal.unlock();
 }
 
 /**

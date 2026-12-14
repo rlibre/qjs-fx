@@ -256,6 +256,13 @@ declare module "qjsfx/graphics" {
         readonly devicePixelRatio: number;
 
         /**
+         * The number of the frame being built (the one `update` and `draw`
+         * fill now), as `frameTimes()` gives them: from 1, growing by 1 a
+         * frame, not started again by a new program in the same qjsfx-run.
+         */
+        readonly frameNumber: number;
+
+        /**
          * The background of the frame (0..1 each). Black when not called.
          */
         clear(red: number, green: number, blue: number): void;
@@ -551,4 +558,60 @@ declare module "qjsfx/graphics" {
      * round a whole turn (offset 1).
      */
     function newConicGradient(x: number, y: number, startAngle: number): Gradient;
+
+    /**
+     * The times of a frame drawn, in milliseconds (see `frameTimes`).
+     */
+    interface FrameTime {
+        /** Its number (`g.frameNumber` while it was built). */
+        frame: number;
+        /**
+         * The time since the previous frame began to be drawn: the frame
+         * time as the screen sees it. 0 for the first frame of the program.
+         */
+        intervalMs: number;
+        /** `update(dt)` + `draw(g)`, on the thread of the program. */
+        jsMs: number;
+        /**
+         * Its drawing on the render thread, wall time: the commands made
+         * and sent to the GPU, the image presented, and any wait for the GPU
+         * or the vertical blank. Not the GPU's own time, which qjsfx does
+         * not measure. Its parts follow (their sum is a little less).
+         */
+        renderMs: number;
+        /**
+         * The wait for the window's next image: the vertical blank with
+         * vsync, or the GPU still drawing the previous frame (qjsfx lets
+         * the GPU hold one frame at most).
+         */
+        acquireMs: number;
+        /** The images' textures, the vertices and indices written for the GPU. */
+        uploadMs: number;
+        /** The drawing commands recorded (one draw call per batch), then submitted. */
+        encodeMs: number;
+        /** The image presented. */
+        presentMs: number;
+        /**
+         * The frame's batches: one draw call each. A batch ends when the
+         * image, the clip, the blend mode or the shader changes from one
+         * drawing to the next.
+         */
+        batches: number;
+    }
+
+    /**
+     * The times of the frames drawn since the last call (since the program
+     * started for the first one), the oldest first; `lost` counts those
+     * overwritten before being read (the last 512 are kept: call it at each
+     * frame). While the render thread draws a frame the program builds the
+     * next one: the frames come here one or two frames late.
+     *
+     * @example
+     * export function update(dt) {
+     *     for (const time of frameTimes().frames) {
+     *         intervals.push(time.intervalMs);
+     *     }
+     * }
+     */
+    function frameTimes(): { frames: FrameTime[]; lost: number };
 }

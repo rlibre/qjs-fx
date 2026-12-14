@@ -38,6 +38,13 @@ int64_t monotonicMs() {
 }
 
 /**
+ * Nanoseconds of SDL's clock (the performance counter on Windows).
+ */
+uint64_t monotonicNs() {
+    return SDL_GetTicksNS();
+}
+
+/**
  * Prints the message on stderr and aborts (a debugger or the system catches
  * it).
  */

@@ -5,60 +5,132 @@
  *    |_| |__/                    SPDX-License-Identifier: MIT (see LICENSE)
  */
 
-// A measure: N sprites (the first argument, default 10000) moving and turning,
-// the frame rate and the time of update + draw printed each second. Run with
-// --no-vsync to see the limit (from the root of the repository):
+// The benchmarks of qjsfx (doc/guide/benchmarks.md): scenarios (sprites,
+// pure JavaScript, stdlib/ui) run by a harness that warms each case up,
+// measures it over repetitions and writes the results (JSON, CSV). From the
+// root of the repository:
 //   bin/Release/qjsfx build examples/bench
-//   bin/Release/qjsfx-run --no-vsync --seconds 6 examples/bench/build/packages/bench-<build>.qjspkg 20000
+//   bin/Release/qjsfx-run --no-vsync --exit --allow-write=results \
+//       examples/bench/build/packages/bench-<build>.qjspkg --scenario all --out results
+// or the whole campaign: tools/bench/run-bench.sh. Without arguments: the
+// usage.
+import { parseArguments, USAGE } from "./args.js";
+import { Harness, planCases } from "./harness.js";
+import { writeResults } from "./output.js";
+import { jsScenario } from "./scenarios/js.js";
+import { spritesScenario } from "./scenarios/sprites.js";
+import { uiScenario } from "./scenarios/ui.js";
+import { newSelfTest } from "./selftest.js";
 
-import { newImage } from "qjsfx/graphics";
+// Every scenario, in the order "all" runs them.
+const SCENARIOS = [jsScenario, spritesScenario, uiScenario];
 
-const count = Number(process.argv[2] ?? 10000);
-const SIZE = 32;
-const sprites = [];
-let image;
-let time = 0;
-let frames = 0;
-let since = 0;
-let workMs = 0;
+// The harness that runs the frames.
+let runner = null;
 
-export function load() {
-    // a white disc with a soft edge
-    const pixels = new Uint8Array(SIZE * SIZE * 4);
-    for (let y = 0; y < SIZE; y++) {
-        for (let x = 0; x < SIZE; x++) {
-            const distance = Math.hypot(x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) / (SIZE / 2);
-            const at = (y * SIZE + x) * 4;
-            pixels.fill(255, at, at + 3);
-            pixels[at + 3] = 255 * Math.min(1, Math.max(0, (1 - distance) * SIZE / 2));
+/**
+ * The scenarios, their variants and default sizes, on the console.
+ */
+function printList() {
+    for (const scenario of SCENARIOS) {
+        const gpu = scenario.needsGpu ? "draws: depends on the GPU" : "JavaScript only";
+        console.log(`${scenario.name} (${gpu}; sizes in ${scenario.unit}: ${scenario.defaultSizes.join(", ")})`);
+
+        for (const variant of scenario.variants) {
+            const limit = variant.maxSize === undefined ? "" : ` (up to ${variant.maxSize})`;
+            console.log(`  ${variant.name}: ${variant.description}${limit}`);
+        }
+    }
+}
+
+/**
+ * The end of a campaign: the results written when asked ('options.out'),
+ * then the program ended: 0, 2 when a case failed, 1 when the files could
+ * not be written.
+ */
+function finishCampaign(options, document) {
+    // the skipped and failed cases said again, at the end
+    for (const skipped of document.skipped) {
+        console.log(`skipped ${skipped.scenario}/${skipped.variant} ${skipped.size}: ${skipped.reason}`);
+    }
+
+    for (const failure of document.failures) {
+        console.log(`failed ${failure.scenario}/${failure.variant} ${failure.size} (${failure.phase}): ${failure.message}`);
+    }
+
+    // the files
+    if (options.out !== null) {
+        try {
+            const paths = writeResults(options.out, document, new Date());
+            console.log(`written ${paths.join(", ")}`);
+        } catch (error) {
+            console.error(`bench: cannot write the results: ${error.message}`);
+            process.exit(1);
         }
     }
 
-    image = newImage(SIZE, SIZE, pixels);
-    for (let i = 0; i < count; i++) {
-        sprites.push({ x: Math.random() * 1280, y: Math.random() * 720, phase: Math.random() * 6.28, speed: 0.5 + Math.random() * 2 });
-    }
+    process.exit(document.failures.length > 0 ? 2 : 0);
 }
 
+/**
+ * The arguments read: the usage, the list, the self-test or a campaign; the
+ * images and the font of the scenarios made.
+ */
+export function load() {
+    const list = process.argv.slice(2);
+
+    // no argument: the usage
+    if (list.length === 0) {
+        console.log(USAGE);
+        process.exit(0);
+    }
+
+    // the options; wrong ones: the usage
+    let options;
+    try {
+        options = parseArguments(list);
+    } catch (error) {
+        console.error(`bench: ${error.message}\n${USAGE}`);
+        process.exit(1);
+    }
+
+    if (options.list) {
+        printList();
+        process.exit(0);
+    }
+
+    // what the scenarios draw with
+    for (const scenario of SCENARIOS) {
+        scenario.prepare?.();
+    }
+
+    // the self-test, or the cases asked for
+    if (options.selfTest) {
+        runner = newSelfTest(SCENARIOS);
+        return;
+    }
+
+    let plan;
+    try {
+        plan = planCases(SCENARIOS, options);
+    } catch (error) {
+        console.error(`bench: ${error.message}`);
+        process.exit(1);
+    }
+
+    runner = new Harness(options, plan, document => finishCampaign(options, document));
+}
+
+/**
+ * The frame's work: the runner's.
+ */
 export function update(dt) {
-    time += dt;
-    frames++;
-    if (time - since >= 1) {
-        console.log(`${count} sprites: ${(frames / (time - since)).toFixed(1)} frames/s, update + draw ${(workMs / frames).toFixed(2)} ms`);
-        frames = 0;
-        workMs = 0;
-        since = time;
-    }
+    runner.update(dt);
 }
 
+/**
+ * The frame's drawing: the runner's.
+ */
 export function draw(g) {
-    const begin = Date.now();
-    g.clear(0.05, 0.05, 0.08);
-    for (const s of sprites) {
-        const angle = s.phase + s.speed * time;
-        g.color(0.5 + 0.5 * Math.cos(angle), 0.6, 0.9, 0.8);
-        g.draw(image, s.x + Math.cos(angle) * 40, s.y + Math.sin(angle) * 40, angle, 0.5);
-    }
-
-    workMs += Date.now() - begin;
+    runner.draw(g);
 }

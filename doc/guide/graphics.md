@@ -656,6 +656,50 @@ Two things stay in pixels of the window whatever the transform: the
 rectangle of `g.clip`, and the positions of the mouse (see
 [input.md](input.md)). Multiply or divide them by the ratio.
 
+## Frame times
+
+While the program builds a frame (its `update` and `draw`), the render
+thread draws the one before: the two overlap. `frameTimes()` gives what the
+render thread measured of the frames drawn since its last call, the oldest
+first, each `{ frame, intervalMs, jsMs, renderMs, acquireMs, uploadMs,
+encodeMs, presentMs, batches }`:
+
+- `frame`: its number, the `g.frameNumber` it was built with;
+- `intervalMs`: the time since the previous frame began to be drawn, the
+  frame time as the screen sees it (0 for the first frame of the program);
+- `jsMs`: `update` + `draw`;
+- `renderMs`: its drawing on the render thread, wall time: the commands
+  made and sent to the GPU, the image presented, and any wait for the GPU or
+  the vertical blank. Not the GPU's own time, which qjsfx does not measure.
+  Its parts:
+  - `acquireMs`: the wait for the window's next image: the vertical blank
+    with vsync, else the GPU still drawing the previous frame (qjsfx lets the
+    GPU hold one frame at most): a long wait here means the GPU limits;
+  - `uploadMs`: the images' textures, the vertices and indices written for
+    the GPU;
+  - `encodeMs`: the drawing commands recorded, one draw call per batch, then
+    submitted: the CPU's cost of the draw calls;
+  - `presentMs`: the image presented;
+- `batches`: the frame's batches, one draw call each. A batch goes on while
+  the drawings that follow each other use the same image, clip, blend mode
+  and shader: drawing sprites grouped by image makes few batches.
+
+The last 512 frames are kept: call it at each frame (`lost` counts those
+overwritten before being read). A frame's times come one or two frames after
+it was built. The [benchmarks](benchmarks.md) are built on it.
+
+```js
+import { frameTimes } from "qjsfx/graphics";
+
+const intervals = [];
+
+export function update() {
+    for (const time of frameTimes().frames) {
+        intervals.push(time.intervalMs);
+    }
+}
+```
+
 ## 3D
 
 The same `g` draws 3D models: `g.camera(view, projection)`, `g.light(x, y,

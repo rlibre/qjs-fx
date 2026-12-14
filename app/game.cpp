@@ -73,8 +73,10 @@ void buildFrame(GameState *state, const FrameRequest *request) {
     flushImageReplacements(frame);
     beginPainting(&state->painter, frame);
     setGraphicsSize(state->graphics, request->width, request->height, request->pixelRatio);
+    setGraphicsFrameNumber(buildingFrameNumber(state->game->exchange));
 
-    // update(dt), then draw(g), timed (the fps panel of qjsfx-run)
+    // update(dt), then draw(g), timed (the fps panel of qjsfx-run,
+    // frameTimes() of qjsfx/graphics)
     uint64_t start = SDL_GetTicksNS();
     JSValue dt = JS_NewFloat64(ctx, request->dt);
     callExport(state, "update", 1, &dt);

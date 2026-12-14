@@ -14,6 +14,7 @@
 #     it ends with 0 ("<name>: n/n passed"). tests/prune: the lines the
 #     build prints about what it left out must be tests/prune/
 #     expected-left-out.txt;
+#   - the harness of the benchmarks (examples/bench --self-test);
 #   - the tool (tests/tool): the builds that must fail (their message in
 #     expected-error.txt, no package made), the typings written in a
 #     project without configuration, the framed warning for a tsconfig.json
@@ -53,7 +54,7 @@ builtPackage() {
 # runProgram CONFIG NAME: builds tests/NAME and runs it.
 runProgram() {
     local config=$1 name=$2
-    local tool=bin/$config/qjsfx runner=bin/$config/qjsfx-run
+    local tool=bin/$config/qjsfx
 
     # its build (tests/prune: what it left out, against the expected lines)
     local output
@@ -75,10 +76,19 @@ runProgram() {
     fi
 
     # its run, ended by the program with its result
-    local package
-    package=$(builtPackage "$output")
+    runBuilt "$config" "$name" "$(builtPackage "$output")"
+}
+
+# runBuilt CONFIG NAME PACKAGE [ARGUMENTS...]: runs PACKAGE with its
+# arguments; it passes when it ends with 0, its line "NAME: n/n passed"
+# printed.
+runBuilt() {
+    local config=$1 name=$2 package=$3
+    shift 3
+    local runner=bin/$config/qjsfx-run
+
     local result
-    result=$(timeout "$TIMEOUT" "$runner" --port "$PORT" --exit "$package" 2>&1)
+    result=$(timeout "$TIMEOUT" "$runner" --port "$PORT" --exit "$package" "$@" 2>&1)
     local code=$?
     local summary
     summary=$(printf '%s\n' "$result" | grep -E "^$name: [0-9]+/[0-9]+ passed" | tail -n 1)
@@ -87,6 +97,22 @@ runProgram() {
     else
         fail "$name" "exit $code; $(printf '%s\n' "$result" | grep -E 'FAIL|Assertion|rror' | head -n 5)"
     fi
+}
+
+# benchSelfTest CONFIG: the harness of the benchmarks (examples/bench
+# --self-test: its statistics, its outputs, a short real run; no speed
+# compared).
+benchSelfTest() {
+    local config=$1
+
+    local output
+    output=$("bin/$config/qjsfx" build examples/bench 2>&1)
+    if [ $? -ne 0 ]; then
+        fail "bench" "build failed: $output"
+        return
+    fi
+
+    runBuilt "$config" "bench" "$(builtPackage "$output")" --self-test
 }
 
 # ### The tool ###################################################################
@@ -193,8 +219,11 @@ runConfig() {
         fi
     done
 
+    # the harness of the benchmarks
+    benchSelfTest "$config"
+
     # the tool
-    for name in textured animated badjson missingbin; do
+    for name in textured animated badjson missingbin iconmissing iconnotpng iconnotsquare; do
         failingBuild "$config" "$name"
     done
 

@@ -11,13 +11,22 @@
 
 #include <stddef.h>
 
+#include <stdint.h>
+
 #include "frame_exchange.h"
 #include "package.h"
 
+// The icon of a game, in its package ("icon" of qjsfx.json: a PNG).
+struct PackageIcon {
+    const uint8_t     *png;            // borrowed from the package; nullptr: none (qjsfx's)
+    size_t             size;           // bytes
+};
+
 /**
  * The build id of the package 'reader' into 'buildId' ('size' bytes, always
- * ended; "" when the manifest does not say) and the window it asks for into
- * *window (the defaults for what it does not say). Parsed in a short-lived
- * runtime.
+ * ended; "" when the manifest does not say), the window it asks for into
+ * *window (the defaults for what it does not say) and its icon into *icon
+ * (nullptr: not wanted). Parsed in a short-lived runtime.
  */
-void             readManifest(const package::Reader *reader, char *buildId, size_t size, WindowSettings *window);
+void             readManifest(const package::Reader *reader, char *buildId, size_t size, WindowSettings *window,
+                              PackageIcon *icon);

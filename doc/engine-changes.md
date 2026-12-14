@@ -7,8 +7,9 @@ completes [architecture.md](architecture.md) (sections 2.6, 2.7, 3 and 4).
 
 - Every change is commented `qjsx:` in the code.
 - The exact diff against the unmodified split is
-  [engine-changes.patch](engine-changes.patch). It is regenerated with
-  `bash tools/quickjs-split/engine-diff.sh`.
+  [engine-changes.patch](engine-changes.patch). In qjsx it is regenerated with
+  `bash tools/quickjs-split/engine-diff.sh`; in qjsfx, see "Taken from qjsx on
+  2026-12-11" below.
 - `engine/qjs-bellard/` (the original QuickJS) is not touched.
 - `tools/quickjs-split/regen.sh` refuses to overwrite `engine/qjsx/` without `--force`, because
   that would erase these changes. To move to a new version of QuickJS: regenerate
@@ -1326,6 +1327,280 @@ by the hook's throw: the program ended only by that side effect.
 - Tests: `tests/proxy.test.js` 68 (`process.exit(4)` typed during a pause on an exception:
   the program ends, its catch does not run; it passed before AH too, by the side effect
   above), `debug` 47; Bellard's tests: 0 failure.
+
+## Taken from qjsx on 2026-12-11: AJ, AL, AM, AN, AO, AP
+
+qjsx went on with AI to AQ (2026-12-10 and 11). qjsfx took the changes for the
+speed of a program and the measure of the opcodes; not AI (the tables of
+variables read in place in a package: its bytecode format and its tool),
+AK (the tables of the modules freed after start) nor AQ (number to text
+without 64-bit divisions: a gain for 32-bit chips). The sections below are
+qjsx's. As AP changes the bytecode without AI, qjsfx's `BC_VERSION` is its
+own: `0x50` (qjsx's `0x47` and `0x48` are another format). Their checks:
+`tests/engine` (qjsx's numbers, tdz and fused tests).
+
+qjsfx has no `tools/quickjs-split`: `engine-changes.patch` is made with qjsx's
+(2026-12-11), its split of `engine/qjs-bellard` written into a folder of its
+own (`regen.sh <folder>`), then `diff -ruN --strip-trailing-cr
+build/qjsx-baseline engine/qjsx` against qjsfx's engine. Applied to that
+split, the patch gives qjsfx's `engine/qjsx` exactly.
+
+## AJ. Short decimal integers read without js_atod()
+
+2026-12-10, asked by the user (proposal 1 of the review of `dtoa`; QuickJS's own
+"XXX: add fast path for small integers", `dtoa.c`). `js_atod()` reads every number
+through big integers, `"42"` included, and its double then goes through the checks of
+`JS_NewFloat64` (software floating point calls on a board without a double FPU).
+
+- **Conversions** (`core/conversions.c`): `js_parse_short_int(ctx, digits, count,
+  is_neg, &val)` reads at most `JS_SHORT_INT_MAX_DIGITS` (15) decimal digits into an
+  `int64_t`, with no floating point computation: an int32 when it fits, else a double,
+  exact (15 digits stay below 2^53); `-0` stays a double. More digits: FALSE, the caller
+  takes the path of before. `js_atof` calls it for a decimal number without fraction nor
+  exponent, after the copy into `buf` (sign, then digits only: the `_` separators are
+  gone). It serves `Number(s)`, `+s`, the operators with a string, `parseInt`,
+  `parseFloat` and the number literals of the compiler.
+- **JSON** (`builtins/json.c`): `json_parse_number` keeps where the integer part starts
+  and ends and calls the same function when the number has neither fraction nor exponent.
+- Nothing else changes: a number with a fraction, an exponent, a prefix (`0x`...), a
+  `BigInt` suffix or more than 15 digits is read as before. `BC_VERSION` not bumped.
+- **Measured** (PC, Bellard's microbench, 3 passes of each alternated, against the engine
+  just before AJ): `string_to_int` 65.9 -> 44.3 ns (−33 %), `string_to_float` 89.9 ->
+  90.9 ns (+1.2 %, within the noise), total 4494.4 -> 4462.9 ms (−0.7 %).
+- **Measured on the Open Nextion** (ESP32-S3, firmware of before AJ then with AJ, a
+  throw-away program, 3 passes each, 5000 conversions a test): `Number` of integers
+  55-56 -> 36-37 ms, `parseInt` 52-53 -> 35 ms, `JSON.parse` of an array of integers
+  36-37 -> 19-20 ms; controls: an empty loop 16 -> 16-17 ms, but `Number` of decimals
+  (`"1234.5"`, a path AJ does not change) 95-117 -> 146-153 ms. Told apart with a
+  control firmware, AJ compiled with a limit of 0 digits (the same code, never taken;
+  224 bytes smaller): integers back to 55-56 ms, decimals 69-71 ms; the firmware with
+  AJ built again: decimals 149-150 ms. The path of the decimals is the same in the
+  three firmwares: the placement of the code in the flash cache, not AJ (here 70 to
+  150 ms for the same code, more than the ±10-30 % seen before).
+- **Measured on "aqua"** (ESP32-S3 without PSRAM, the same program, its firmware of
+  before AJ, then the normal firmware with AJ and AK): `Number` of integers 47-48 ->
+  29-30 ms (−38 %), `parseInt` 44-46 -> 27-28 ms, `JSON.parse` 33-34 -> 16-17 ms
+  (−50 %); controls unchanged (decimals 60-61 ms, empty loop 11 ms).
+- Tests: `tests/numbers.test.js` 46 (Node's values around the limits: int32, 15 / 16
+  digits, -0, the strings that keep the path of before, `JSON.parse`); Bellard's tests:
+  0 failure.
+
+## AL. The division of two integers without a double when it falls exact
+
+2026-12-10, asked by the user (first lead of the goal "interpreter 15 % faster",
+TODO.md: work removed, no bytecode change). `OP_div` of two integers divided them as
+`double`, then `JS_NewFloat64` checked whether the result fits an int32 (two
+comparisons, a conversion to an integer and back, a comparison of the bits): software
+calls on a chip whose FPU has single precision only (ESP32-S3, ESP32-P4), for `12 / 4`
+as for `1 / 3`.
+
+- **Interpreter** (`core/interpreter.c`, `OP_div`): three cases whose result is not an
+  int32 are told apart first: a zero divisor (`Infinity`, `NaN`), `INT32_MIN / -1`
+  (2^31; the C division traps), 0 divided by a negative (`-0`). Otherwise the quotient
+  is computed with integers and multiplied back: when it gives the dividend, the
+  division is exact and the quotient is the result. One division, not a remainder and
+  a quotient (two instructions on Xtensa).
+- **The other divisions** (not exact, or one of the three cases) are divided as `double`
+  as before, but made with `__JS_NewFloat64`: their result is never an int32, so the
+  checks of `JS_NewFloat64` are left out. This makes them faster than before AL on a
+  board.
+- An operand that is not an integer takes the path of before (`binary_arith_slow`).
+  `OP_mod` is unchanged (a negative dividend still takes the slow path: to do after,
+  measured apart, user). `BC_VERSION` not bumped.
+- **Measured on the Open Nextion** (ESP32-S3, `tools/bench/div-bench`, 200,000
+  divisions a test, three rounds the same to the millisecond; firmware of before AL,
+  then the final AL): exact divisions 806 -> 236 ms, their control (the same loop
+  without the division) 184 -> 186 ms, so 3.1 -> 0.25 µs a division (×12); divisions
+  that do not fall exact 859 -> 750 ms, control 223 -> 227 ms, so 3.2 -> 2.6 µs. A first
+  version (remainder then quotient, `JS_NewFloat64` kept) gave 251 and 883 ms: the
+  second check costs more than the one it saved.
+- **Measured on the PC** (`div-bench` with 20,000,000 divisions, two passes of each
+  build alternated): exact divisions 224 -> 240 ms, divisions that do not fall exact
+  247 -> 268 ms, their controls +5 ms: about +0.5 and +1 ns a division. The `double`
+  division of the PC is as fast as the integer one; the PC is not the target of AL.
+- Tests: `tests/numbers.test.js` (24 divisions: exact, not exact, negatives, the three
+  cases, operands that are not integers; the operands go through a function, else the
+  compiler computes the division itself); Bellard's tests: 0 failure; microbench (3
+  passes of each alternated, it has no division test) total 4456.6 -> 4449.9 ms
+  (−0.2 %, noise).
+
+## AM. The remainder of two integers with a negative operand
+
+2026-12-10, asked by the user (second lead of the goal "interpreter 15 % faster",
+measured apart from AL). `OP_mod` of two integers took its fast path only for a
+dividend >= 0 and a divisor > 0; any negative operand went to `js_binary_arith_slow`,
+which converts both operands again and calls `fmod()` on doubles (software calls on a
+chip whose FPU has single precision only), then the checks of `JS_NewFloat64`.
+
+- **Interpreter** (`core/interpreter.c`, `OP_mod`): the C remainder has the sign of the
+  dividend, as the JS one; only a zero remainder of a negative dividend differs (`-0`
+  in JS), made with `__JS_NewFloat64(-0.0)`. Two cases keep the slow path: a zero
+  divisor (`NaN`) and `INT32_MIN % -1` (the C remainder traps; `-0` in JS).
+- An operand that is not an integer takes the path of before. `BC_VERSION` not bumped.
+- **Measured on the Open Nextion** (ESP32-S3, `tools/bench/div-bench`, 200,000
+  remainders a test, three rounds the same to the millisecond; firmware with AL, then
+  with AM): negative dividend 892 -> 226 ms, its control (the same loop without the
+  remainder) 183 -> 184 ms, so 3.5 -> 0.21 µs a remainder (×17); positive dividend
+  226 -> 226 ms; the divisions of AL unchanged (236 and 751-753 ms).
+- **Measured on the PC** (`div-bench` with 20,000,000 remainders, two passes of each
+  build alternated): negative dividend about 840 -> 220 ms (33 -> 2.5 ns a remainder
+  above the control), positive dividend 200 -> 213 ms (+0.6 ns: one test more).
+- Tests: `tests/numbers.test.js` (18 remainders: positive and negative operands, the
+  `-0` results, `INT32_MIN`, a zero divisor, operands that are not integers);
+  Bellard's tests: 0 failure; microbench (3 passes of each alternated, no remainder of
+  a negative there) total 4440.9 -> 4459.2 ms with passes 1 and 3 (+0.4 %, noise); the
+  second pass of the engine of before gave 4325.9: a few tests (`prop_write`,
+  `prop_update`, `array_pop`) take one of two levels from one run to the next with the
+  same binary (`prop_write` 6.79 or 7.62 ns), before AL as after AM.
+
+## AN. The opcodes executed, counted (measure)
+
+2026-12-10, asked by the user (goal "interpreter 15 % faster": choose the next leads
+on what programs execute). Only in a measure build: `QJSX_OPCODE_STATS`, set on the PC
+by `premake5 gmake --cc=gcc --shell=posix --opcode-stats` (folders of its own:
+`build/stats`, executables in `bin/stats/<config>`); never in a firmware nor in the
+usual tool.
+
+- **Interpreter** (`core/interpreter.c`): `SWITCH()` calls `COUNT_OPCODE()` before each
+  instruction: +1 for the opcode, +1 for the pair it makes with the previous opcode of
+  the same frame (a local of `JS_CallInternal`, so a call and its return make no false
+  pair). Nothing is counted until the runtime starts counting.
+- **API** (`quickjs.h`): `JS_StartOpcodeStats()` (tables allocated with `calloc`,
+  outside the JS heap, cleared at each start), `JS_GetOpcodeStats()`,
+  `JS_GetOpcodeName()` (the `DEF` entries of `quickjs-opcode.h`: the numbers of the
+  final bytecode). The runtime keeps the tables (`JSRuntime.opcode_counts`,
+  `opcode_pair_counts`); `JS_FreeRuntime` frees them through `js_free_opcode_stats()`
+  (`free()` is forbidden in `core/runtime.c`). The tables belong to one runtime: the
+  JS of the twin itself is not counted.
+- **Global** `__opcodeStats("start" | "read")` (`common/runtime/modules/globals.cpp`):
+  "read" gives a text, `opcodes <total>`, one line `<count> <name>` per opcode, then
+  `pairs <total>` and the 60 most frequent pairs. `tools/bench/uibench` calls it when it
+  exists (from 3 s to 13 s, with the number of images of that time).
+- **First counts** (the twin of the Open Nextion, `uibench` in its three cases, by
+  image, and a copy of the thermostat demo, by second): `set_loc_uninitialized` is the
+  first or second opcode everywhere (8.0, 8.2, 6.9 and 5.2 % of the instructions), and
+  `set_loc_uninitialized set_loc_uninitialized` the first pair (5.8, 6.0, 4.9 and 3.0 %
+  of the pairs): the `let` / `const` of a scope put in their temporal dead zone at its
+  entry, even when change N proved that no access can come before the initialization
+  (Bellard's "XXX: should check if variable can be used before initialization",
+  `resolve_labels()`). Then `get_field` (7 to 8.5 % in `uibench`) with its pairs
+  `get_arg0 get_field`, `get_arg1 get_field`, `get_loc0 get_field` (4 to 6 % of the
+  pairs together), and `get_private_field` (2.2 to 2.7 %: the `#` fields of
+  `stdlib/ui`), which has no fast path in the interpreter.
+
+## AO. No dead zone mark for a variable nothing can see in it
+
+2026-12-10, asked by the user (third lead of the goal "interpreter 15 % faster", found
+by the counts of AN). `resolve_variables()` turns the entry of each scope into one
+`OP_set_loc_uninitialized` per `let` / `const` / `class` of the scope, run at each call
+of a function and at each turn of a loop for a block. The mark only serves the
+instructions that check it; change N already turns most checks into plain accesses, so
+for most variables nothing reads the mark any more (Bellard's "XXX: should check if
+variable can be used before initialization").
+
+- **Compiler** (`compiler/tdz.c`, `tdz_remove_useless_marks()`, after the rewrite of N):
+  a variable loses its marks when no instruction of the function touches it but its
+  marks, `OP_get_loc`, `OP_put_loc` and `OP_set_loc` (no check left, also in the code
+  the scan did not reach; no `OP_make_loc_ref`, no `OP_close_loc`), when no closure
+  captures it (a closure reads it with `OP_get_var_ref_check`) and when it is not
+  `this` of a derived class constructor. Functions calling `eval()` directly are not
+  analysed (as for N). The code is copied without those marks, the labels moving with
+  it as in `compiler/fold.c` (`label_slots[].pos2`).
+- **Change N corrected**: its scan looked for `OP_enter_scope`, which
+  `resolve_variables()` has already expanded at that point (the comment of N said
+  `resolve_labels()`); it now reads `OP_set_loc_uninitialized`. Its results were right
+  before too: every local starts uninitialized for the scan, and a loop meets at a
+  label before its block, so a variable initialized on a previous turn was never taken
+  for initialized at the entry of the block.
+- **What changes for a program**: nothing. The interpreter starts every local at
+  `undefined`; in the block of a loop the value of the previous turn stays until the
+  first write of the turn (it is freed then instead of at the entry of the block).
+- **What changes for the debugger** (accepted by the user): such a variable shows
+  `undefined`, or its value of the previous turn, before its declaration, instead of
+  "uninitialized", and an evaluation reads that value. A variable captured by a
+  closure, or read before its declaration on some path, keeps its mark. Tests changed
+  accordingly: `tests/debug.test.js` ('doubled'), `tests/debugger.test.js` and
+  `tests/proxy.test.js` ('result'); the fixture `tests/fixtures/debug/target.js` makes
+  `later` captured (same line), so the display of a variable in its dead zone stays
+  tested.
+- **Bytecode**: no new opcode, format unchanged, `BC_VERSION` not bumped; a package
+  built before keeps its marks (valid, only slower). The firmwares do not change (the
+  compiler runs on the PC).
+- **Counted** (AN, the twin of the Open Nextion): no `OP_set_loc_uninitialized` left in
+  `uibench` nor in the thermostat; instructions executed by image 13,848 -> 12,749
+  (`text`, −7.9 %), 15,732 -> 14,434 (`press`, −8.3 %), 45,105 -> 41,989 (`scroll`,
+  −6.9 %); thermostat by second 26,601 -> 25,218 (−5.2 %). A small test of two
+  functions: 81,011 -> 74,010 (−8.6 %).
+- **Measured on the Open Nextion** (the same firmware, `uibench` built by the tool of
+  before and by the new one, installed in flash, alternated twice, reports of 2 s):
+  `scroll` 95.4 -> 93.4 ms an image (−2.1 %; `show()` the same, 31.8 ms: the JS part
+  63.6 -> 61.6 ms, −3.1 %), `text` 28.5 -> 27.9 ms (−2.0 %; JS part −2.7 %). Package
+  841,849 -> 835,441 bytes.
+- Tests: `tests/tdz.test.js` 35 (6 new: `typeof` and a direct `eval()` before the
+  declaration, a function of a loop's block called before it on the second turn, `let
+  x;` undefined again on each turn, a const object and a class made on each turn); the
+  Release suite passes; Bellard's tests: 0 failure; microbench (3 passes of each
+  alternated; its code uses `var`, nothing to remove) total 4453.1 -> 4462.0 ms (+0.2 %,
+  noise).
+
+## AP. Fused opcodes: the test of an index loop, a comparison then a jump
+
+2026-12-11, asked by the user (goal "interpreter 15 % faster", after the trials of
+fused opcodes in a throwaway copy of the engine). Two sequences of the final bytecode
+of a function become one instruction each, of the same size:
+
+- `loop_lt_length` (6 bytes) for `get_locI` + `get_locA` or `get_argA` + `get_length` +
+  `lt` + `if_false8`: the test of `for (let i = 0; i < list.length; i++)`. The two
+  variables are read where they are, without a copy on the stack (no reference count
+  changed); an array's length is read in its first property; anything else (a string,
+  an object with a `length`, a getter) goes through what the five instructions did.
+  Operands: the index variable (u8), the source (u8, bit 7 for an argument), the jump
+  (i16, counted from the end of the instruction), one unused byte.
+- `cmp_jf8` (3 bytes) for `lt` / `lte` / `gt` / `gte` / `eq` / `neq` / `strict_eq` /
+  `strict_neq` + `if_false8`: operands the comparison opcode and the offset of
+  `if_false8`, left where it was. Two integers are compared without a jump: their order
+  (-1, 0, 1) picks one bit of a mask per comparison; anything else goes through the
+  comparison's own slow path.
+- **Compiler** (`compiler/fuse.c`, `fuse_opcodes()`, called by `js_create_function()`
+  last, after `compute_stack_size()`, which only follows the jumps it knows; the
+  fused code never needs more stack): a sequence is left as it is when a jump lands
+  inside it or when a debugger stop (statement or return position) lies inside it; a
+  function with a `with` instruction is left whole. Since nothing changes size, the
+  jumps, the catch offsets and the debug positions stay right.
+- **Interpreter** (`core/interpreter.c`): two handlers. Measured on the PC in the
+  trial: written with a `switch` on the comparison and `if (!res) pc += off - 1;`
+  before one `BREAK`, `cmp_jf8` made a loop 27 % SLOWER: the `switch` is a jump through
+  a table shared by every comparison, badly predicted when `>` and `<` alternate, and
+  GCC computed the next pc without a branch (`cmove`), which the processor of a PC can
+  no longer predict. The mask and a `BREAK` in each branch remove both; the code
+  carries comments so that nobody writes it back the simple way.
+- **Bytecode**: two new opcodes at the end of the list (the numbers of the others do
+  not move), `BC_VERSION` 0x47 -> 0x48. The firmwares must be flashed again.
+- **Measured in the trial** (Open Nextion, ESP32-S3, 16 KB cache, PSRAM 40 MHz; the same
+  copy without fusion as control): a sensor loop over 1,000 samples 3,120 -> 2,570 us
+  (both opcodes), a search in an array 1,520 -> 1,070 us; `uibench` within the noise of
+  the placement of the code (about 10 %). On the PC, the engine of the repository: the
+  sensor loop 22.8 -> 18.2 us, the search 12.0 -> 7.8 us, two nested loops 163 -> 152 us.
+- **Measured with the repository's engine** (2026-12-11, firmwares of the repository
+  before and after AP, the same benches; before = the measures of the same morning):
+
+  | | Open Nextion (32 KB cache) | aqua (16 KB cache, no PSRAM) |
+  |---|---:|---:|
+  | sensor loop (`process`, us) | 3,080 -> 2,590 (-16 %) | 3,100 -> 2,605 (-16 %) |
+  | search in an array (us) | 1,530 -> 1,060 (-31 %) | 1,530 -> 1,060 (-31 %) |
+  | two nested loops (us) | 19,750 -> 19,400 (-2 %) | 20,250 -> 19,870 (-2 %) |
+  | `uibench` `text` / `scroll` (ms) | 13.3 / 50.0 -> 13.7 / 50.4 (noise) | no screen |
+
+  The Teensy 4.0 (Cortex-M7, which predicts branches): the same firmware, the benches
+  compiled without the pass and with it, alternated twice: the sensor loop 950 -> 790 us
+  (-17 %), the search 470 -> 335 us (-29 %), the two nested loops 6,500 -> 6,300 us
+  (-3 %).
+
+- Not done (trial only): the read of a property of a variable without a copy
+  (`get_loc_field`) and `this.#x` in one instruction; their gains were within the
+  noise of the placement of the code.
+- Test: `tests/fused.test.js` (arrays, strings, objects with a `length`, getters that
+  throw, NaN, -0, loose equality, an array growing inside its loop).
 
 ## Limits and items not done
 

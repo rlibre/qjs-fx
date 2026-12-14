@@ -1,3 +1,17 @@
 {
-    "name": "bench"
+    // The benchmarks (doc/guide/benchmarks.md). The window is fixed: the
+    // scenes are made for 1280 x 720 (src/window.js), and the user cannot
+    // change it during a measure. vsync stays on by default: the campaigns
+    // pass qjsfx-run --no-vsync, and the results say which present mode was
+    // used (sys/info).
+    "name": "bench",
+    "window": {
+        "title": "qjsfx bench",
+        "width": 1280,
+        "height": 720,
+        "resizable": false,
+        "vsync": true,
+        "msaa": 1,
+        "lowLatency": false
+    }
 }

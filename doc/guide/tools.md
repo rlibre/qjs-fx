@@ -50,7 +50,7 @@ Makes the game into **one executable file** instead of a package: `build/<name>`
 
 The executable runs its program once and ends with its exit code; closing the window ends it. It has no options: every argument of its command line goes to the program (`process.argv` is the path of the executable, then the arguments). The `desktop` section of `qjsfx.json` applies, `${executableFolder}` being the folder of the executable. It has no frame rate panel and does not listen for the tool.
 
-The executable, its window and the taskbar show the icon of qjsfx (a "q" and a spark), as `qjsfx-run` does; a game of its own icon is not possible yet.
+The executable file, its window and the taskbar show the icon of the game (`icon` of `qjsfx.json`, see [the project](project.md#icon)), else the icon of qjsfx (a "q" and a spark).
 
 On Windows the executable is a windowed application: started by a double-click, it opens only the window of the game. Started from a terminal, its output shows in that terminal, but the shell does not wait for it to end; to wait (and see its exit code), use `start /wait` in cmd or append `| Out-Host` in PowerShell. Output redirected to a file or a pipe is kept.
 
@@ -139,7 +139,7 @@ The environment variable `WGPU_BACKEND` chooses the back end WebGPU draws with, 
 - the average time of a frame and the average time of the program's JavaScript (`update` plus `draw`), in milliseconds;
 - the last 120 frames as bars, their height the time of the frame (green up to 16.7 ms, orange up to 33.3 ms, red beyond), the part of the JavaScript in another color at the bottom.
 
-The panel is drawn over the program's frame, untouched by its transform, clip or font. It exists in `qjsfx-run` only, never in a game made into an executable.
+The panel is drawn over the program's frame, untouched by its transform, clip or font. It exists in `qjsfx-run` only, never in a game made into an executable. Its drawing counts in the frame: leave it hidden while measuring. A program reads the same times per frame with `frameTimes()` (see [graphics.md](graphics.md#frame-times)).
 
 ## Debugging in VS Code
 
@@ -199,3 +199,15 @@ qjsfx: *******************************************************
 For a configuration whose `types` lacks the folder, the line to add to `compilerOptions.types` is `"./.qjsfx/types"`. A configuration that cannot be read, or typings that cannot be written, also give a framed warning, never a failed build.
 
 The typings are the full reference of the API: every function, its arguments, what it throws, with examples. VS Code shows them in the completion and on hover.
+
+## Measuring the engine
+
+The benchmarks (`examples/bench`, `tools/bench/run-bench.sh`) measure frame
+times, JavaScript and drawing under fixed scenarios and write JSON and CSV:
+see [benchmarks.md](benchmarks.md).
+
+Two measure builds count what the interpreter executes (`--opcode-stats`) and
+sample where the JS thread spends its time in the native code
+(`--native-profiler`, Windows). They are built in folders of their own and do
+not change the usual executables; [tools/profile](../../tools/profile/README.md)
+says how to build them and read what they give.

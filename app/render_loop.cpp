@@ -12,6 +12,7 @@
 
 #include "fps_panel.h"
 #include "memory.h"
+#include "window_icon.h"
 
 // Background of the empty frame shown while no program runs.
 static const float IDLE_GREY = 0.08f;
@@ -236,6 +237,30 @@ static void applyWindow(SDL_Window *window, Renderer *renderer, const WindowSett
     SDL_ShowWindow(window);
 }
 
+/**
+ * Tells the programs (sys/info) how the frames are shown: the renderer's
+ * present mode, the refresh rate of the window's screen.
+ */
+static void publishDisplay(FrameExchange *exchange, SDL_Window *window, const Renderer *renderer) {
+    // the screen's mode; 0 Hz when SDL cannot tell
+    SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+    const SDL_DisplayMode *mode = display != 0 ? SDL_GetCurrentDisplayMode(display) : nullptr;
+    float refreshRate = mode != nullptr ? mode->refresh_rate : 0.0f;
+    setDisplayShown(exchange, (int)renderer->presentMode, refreshRate);
+}
+
+/**
+ * The icon a program asks for (a PNG; nullptr: none): its own, or qjsfx's
+ * when it has none or when its PNG cannot be decoded (qjsfx-run keeps its
+ * window from a program to the next).
+ */
+static void applyWindowIcon(SDL_Window *window, const uint8_t *iconPng, size_t iconSize) {
+    bool ownIcon = iconPng != nullptr && setWindowIconPng(window, iconPng, iconSize);
+    if (!ownIcon) {
+        setDefaultWindowIcon(window);
+    }
+}
+
 // The render loop's view of the runs.
 struct RenderState {
     uint64_t           startTicks;     // when the loop started (--seconds)
@@ -251,6 +276,8 @@ struct RenderState {
     SDL_Cursor        *cursors[CURSOR_COUNT];  // SDL's system cursors, made at the first use; nullptr: not yet
     uint64_t           lastIdle;       // when the empty frame was last shown (ticks, ns)
     Frame              idle;           // the empty frame
+    uint64_t           lastDrawBegin;  // when the last frame drawn began to be drawn (ticks, ns); 0: none
+    uint64_t           lastDrawnRun;   // the run that frame came from
 };
 
 /**
@@ -272,7 +299,41 @@ static void showIdle(FrameExchange *exchange, Renderer *renderer, RenderState *s
     state->idle.clearRed = IDLE_GREY;
     state->idle.clearGreen = IDLE_GREY;
     state->idle.clearBlue = IDLE_GREY;
-    drawFrame(renderer, &state->idle, nullptr);
+    drawFrame(renderer, &state->idle, nullptr, nullptr);
+}
+
+/**
+ * Draws and shows 'frame' of the run 'run' (also written to 'capturePath'
+ * unless nullptr), timed: its times recorded for frameTimes().
+ */
+static void drawTimedFrame(FrameExchange *exchange, Renderer *renderer, const Frame *frame, const char *capturePath,
+                           uint64_t run, RenderState *state) {
+    // the drawing, timed (the wait for the GPU or the vertical blank
+    // included: drawFrame presents), its parts by drawFrame
+    DrawTimes parts = {};
+    uint64_t begin = SDL_GetTicksNS();
+    drawFrame(renderer, frame, capturePath, &parts);
+    uint64_t end = SDL_GetTicksNS();
+
+    // the time since the previous frame of this run began to be drawn; none
+    // for its first
+    bool hasPrevious = state->lastDrawBegin != 0 && state->lastDrawnRun == run;
+    double intervalMs = hasPrevious ? (double)(begin - state->lastDrawBegin) / 1e6 : 0.0;
+    state->lastDrawBegin = begin;
+    state->lastDrawnRun = run;
+
+    // recorded for the program
+    FrameTiming timing = {};
+    timing.number = frame->number;
+    timing.intervalMs = intervalMs;
+    timing.jsMs = frame->jsMilliseconds;
+    timing.renderMs = (double)(end - begin) / 1e6;
+    timing.acquireMs = parts.acquireMs;
+    timing.uploadMs = parts.uploadMs;
+    timing.encodeMs = parts.encodeMs;
+    timing.presentMs = parts.presentMs;
+    timing.batches = frame->batchCount;
+    recordFrameTiming(exchange, &timing);
 }
 
 /**
@@ -324,6 +385,7 @@ void renderLoop(SDL_Window *window, FrameExchange *exchange, Renderer *renderer,
     panel.shown = options->fpsAvailable && options->fps;
     initFrame(&state.idle);
     readClipboard(exchange);
+    publishDisplay(exchange, window, renderer);
     bool finished = false;
 
     while (!finished) {
@@ -351,8 +413,13 @@ void renderLoop(SDL_Window *window, FrameExchange *exchange, Renderer *renderer,
 
         // the window a program starting asks for, before its first frame
         WindowSettings settings;
-        if (takeWindowRequest(exchange, &settings)) {
+        uint8_t *iconPng = nullptr;
+        size_t iconSize = 0;
+        if (takeWindowRequest(exchange, &settings, &iconPng, &iconSize)) {
             applyWindow(window, renderer, &settings, options);
+            publishDisplay(exchange, window, renderer);
+            applyWindowIcon(window, iconPng, iconSize);
+            memory::release(iconPng);
             state.lowLatency = settings.lowLatency;
         }
 
@@ -426,9 +493,8 @@ void renderLoop(SDL_Window *window, FrameExchange *exchange, Renderer *renderer,
 
         if (!isMinimized) {
             bool captureNow = options->capturePath != nullptr && frame->number == options->captureAt;
-            drawFrame(renderer, frame, captureNow ? options->capturePath : nullptr);
+            drawTimedFrame(exchange, renderer, frame, captureNow ? options->capturePath : nullptr, run, &state);
         }
-
 
         freeRetired(exchange, frame->number, false);
     }

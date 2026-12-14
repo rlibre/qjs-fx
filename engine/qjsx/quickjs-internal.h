@@ -459,6 +459,14 @@ struct JSRuntime {
     JSShape **shape_hash;
     void *user_opaque;
     JSDebugState debug; /* qjsx */
+#ifdef QJSX_OPCODE_STATS
+    /* qjsx: measure (temporary): the opcodes executed by the interpreter
+       [256] and the pairs of opcodes executed one after the other in a
+       frame [256 * 256] since JS_StartOpcodeStats() (calloc, outside the
+       JS heap); NULL: not counting */
+    uint64_t *opcode_counts;
+    uint64_t *opcode_pair_counts;
+#endif
 };
 
 struct JSClass {
@@ -887,7 +895,7 @@ typedef struct JSJobEntry {
     JSValue argv[0];
 } JSJobEntry;
 
-/* qjsx: engine change V (doc/engine-changes.md). A reaction of a promise
+/* qjsx: engine change V. A reaction of a promise
    that resumes an async function directly: no handler, no resolving
    functions, embedded in the async function's state (V1). Its first two
    fields are those of JSPromiseReactionData (builtins/promise.c), whose
@@ -1494,8 +1502,12 @@ typedef enum BCTagEnum {
 
 /* qjsx: own value (QuickJS 2026-06-04 uses 5): the format differs
    (filename always written, function_number), so a bytecode of one is
-   refused by the other instead of being misread. */
-#define BC_VERSION 0x46
+   refused by the other instead of being misread.
+   qjsfx: its own line from 0x50 (2026-12-11), since it takes some of qjsx's
+   changes of the bytecode and not others: 0x50, the fused opcodes
+   loop_lt_length and cmp_jf8 of engine change AP, without the tables of
+   variables of AI (qjsx's 0x47 and 0x48). */
+#define BC_VERSION 0x50
 /* qjsx: first byte of a bytecode written with JS_WRITE_OBJ_FIXED_ATOMS */
 #define BC_VERSION_FIXED_ATOMS (BC_VERSION | 0x80)
 

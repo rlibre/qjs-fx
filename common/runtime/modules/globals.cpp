@@ -12,6 +12,7 @@
 #include "memory.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,6 +21,7 @@
 #include "files.h"
 #include "permissions.h"
 #include "random.h"
+#include "system.h"
 #include "version.h"
 
 #if defined(_WIN32)
@@ -500,6 +502,22 @@ JSValue newEnv(JSContext *ctx) {
     return env;
 }
 
+// ### performance ##############################################################
+
+// The origin of performance.now(): sys::monotonicNs() when the globals of the
+// program were installed (rt::installGlobals), one per thread (each thread
+// that runs a program has its own runtime).
+thread_local uint64_t performanceOrigin = 0;
+
+/**
+ * performance.now(): milliseconds since the program started, from the
+ * monotonic clock (nanoseconds: the fraction is below the millisecond).
+ */
+double performanceNow() {
+    uint64_t elapsedNs = sys::monotonicNs() - performanceOrigin;
+    return (double)elapsedNs / 1e6;
+}
+
 // ### TextEncoder / TextDecoder ###############################################
 
 // UTF-8 only, like most engines guarantee.
@@ -586,8 +604,140 @@ public:
     }
 };
 
+// Measures (from qjsx, 2026-12-11), in measure builds only: the opcodes the
+// interpreter executes (premake5 ... --opcode-stats) and where the JS thread
+// is in the native code (--native-profiler).
+#ifdef QJSX_OPCODE_STATS
+/**
+ * A counted opcode or pair of opcodes, for sorting.
+ */
+struct OpcodeCount {
+    uint64_t count;   // times executed
+    int      first;   // the opcode, or the first of the pair
+    int      second;  // the second of the pair; -1 for an opcode alone
+};
 
+/**
+ * qsort order of OpcodeCount: the largest count first.
+ */
+int byCountDown(const void *left, const void *right) {
+    uint64_t a = ((const OpcodeCount *)left)->count;
+    uint64_t b = ((const OpcodeCount *)right)->count;
+    if (a == b) {
+        return 0;
+    }
 
+    return a > b ? -1 : 1;
+}
+
+/**
+ * Measure (temporary, QJSX_OPCODE_STATS): "start" clears the counts of the
+ * opcodes executed in this runtime and starts counting; "read" gives them
+ * as text: a line "opcodes <total>", one line "<count> <name>" per opcode
+ * executed, the most frequent first, then a line "pairs <total>" and the
+ * PAIR_LINES most frequent pairs, "<count> <first> <second>".
+ */
+js::Str opcodeStats(js::Str command) {
+    JSRuntime *runtime = JS_GetRuntime(js::context());
+    const int PAIR_LINES = 60;
+
+    // "start": the counts cleared, nothing to give
+    bool isStart = command.size() == 5 && memcmp(command.data(), "start", 5) == 0;
+    if (isStart) {
+        JS_StartOpcodeStats(runtime);
+        return js::Str("", 0);
+    }
+
+    // "read": nothing counted before a start
+    const uint64_t *opcodes = nullptr;
+    const uint64_t *pairs = nullptr;
+    JS_GetOpcodeStats(runtime, &opcodes, &pairs);
+    if (opcodes == nullptr) {
+        return js::fail("__opcodeStats: call __opcodeStats(\"start\") first");
+    }
+
+    // the opcodes executed, and their total
+    static OpcodeCount sorted[256 * 256];
+    int count = 0;
+    uint64_t total = 0;
+
+    for (int op = 0; op < 256; op++) {
+        if (opcodes[op] == 0) {
+            continue;
+        }
+
+        sorted[count++] = OpcodeCount{ opcodes[op], op, -1 };
+        total += opcodes[op];
+    }
+
+    qsort(sorted, count, sizeof(OpcodeCount), byCountDown);
+
+    // their lines (static: js::Str keeps the pointer, it does not copy the text)
+    const size_t capacity = 64 * 1024;
+    static char text[capacity];
+    size_t length = 0;
+    length += snprintf(text + length, capacity - length, "opcodes %llu\n", (unsigned long long)total);
+
+    for (int i = 0; i < count; i++) {
+        const char *name = JS_GetOpcodeName(sorted[i].first);
+        length += snprintf(text + length, capacity - length, "%llu %s\n", (unsigned long long)sorted[i].count, name);
+    }
+
+    // the pairs, and their total
+    count = 0;
+    total = 0;
+
+    for (int index = 0; index < 256 * 256; index++) {
+        if (pairs[index] == 0) {
+            continue;
+        }
+
+        sorted[count++] = OpcodeCount{ pairs[index], index / 256, index % 256 };
+        total += pairs[index];
+    }
+
+    qsort(sorted, count, sizeof(OpcodeCount), byCountDown);
+
+    // the most frequent pairs
+    length += snprintf(text + length, capacity - length, "pairs %llu\n", (unsigned long long)total);
+    int shown = count < PAIR_LINES ? count : PAIR_LINES;
+
+    for (int i = 0; i < shown; i++) {
+        const char *first = JS_GetOpcodeName(sorted[i].first);
+        const char *second = JS_GetOpcodeName(sorted[i].second);
+        length += snprintf(text + length, capacity - length, "%llu %s %s\n", (unsigned long long)sorted[i].count, first, second);
+    }
+
+    return js::Str(text, length);
+}
+
+#endif
+
+#ifdef QJSX_NATIVE_PROFILER
+/**
+ * Measure (temporary, QJSX_NATIVE_PROFILER): starts sampling where the JS
+ * thread is in the native code, every 'intervalUs' microseconds, at most
+ * 'capacity' samples (sys::nativeProfileStart).
+ */
+void nativeProfileStart(int intervalUs, int capacity) {
+    bool started = sys::nativeProfileStart(intervalUs, capacity);
+    if (!started) {
+        return (void)js::fail("__nativeProfileStart: this port has no native profiler");
+    }
+}
+
+/**
+ * Measure (temporary, QJSX_NATIVE_PROFILER): stops sampling; the samples as
+ * the bytes of a Uint32Array (little endian): instruction addresses, or
+ * sys::NATIVE_SAMPLE_* markers.
+ */
+js::Buffer nativeProfileStop() {
+    int count = 0;
+    const uint32_t *samples = sys::nativeProfileStop(&count);
+    return js::Buffer::copy((const uint8_t *)samples, (size_t)count * sizeof(uint32_t));
+}
+
+#endif
 
 } // namespace
 
@@ -611,8 +761,22 @@ JS_GLOBALS(runtime, globals) {
     JS_FUNCTION(globals, clearTimeout);
     JS_FUNCTION(globals, clearInterval);
 
+#ifdef QJSX_OPCODE_STATS
+    // measure: the opcodes executed by the interpreter
+    JS_FUNCTION_AS(globals, opcodeStats, "__opcodeStats");
+#endif
 
+#ifdef QJSX_NATIVE_PROFILER
+    // measure: where the JS thread is in the native code
+    JS_FUNCTION_AS(globals, nativeProfileStart, "__nativeProfileStart");
+    JS_FUNCTION_AS(globals, nativeProfileStop, "__nativeProfileStop");
+#endif
 
+    // performance.now(): a monotonic clock, in milliseconds (web standard;
+    // only now())
+    globals.object("performance", [](js::ModuleBuilder &performance) {
+        JS_FUNCTION_AS(performance, performanceNow, "now");
+    });
 
     // UTF-8 encoder and decoder
     JS_ADD_CLASS(globals, TextEncoder);
@@ -652,6 +816,9 @@ bool installGlobals(JSContext *ctx) {
     // jsbind's error messages (uncaught exceptions...) go to the program's
     // stderr output, so through the sink when one is set
     js::setErrorWriter(&writeErrorOutput);
+
+    // the program starts now: the origin of performance.now()
+    performanceOrigin = sys::monotonicNs();
     return jsInstallGlobals_runtime(ctx);
 }
 

@@ -124,13 +124,24 @@ void             releaseModelBuffers(ModelBuffers *buffers);
  */
 bool             acquireSurface(Renderer *renderer);
 
+// How long the parts of a drawFrame took, ms, wall time on the render thread
+// (frameTimes() of qjsfx/graphics). With MAX_FRAME_LATENCY 1, the wait for
+// the GPU still drawing the previous frame is in acquireMs.
+struct DrawTimes {
+    double             acquireMs;      // the surface's texture waited for (the vertical blank, or the GPU behind); ~0 when taken ahead
+    double             uploadMs;       // the images' textures, the models', the vertices, indices and params written for the GPU
+    double             encodeMs;       // the commands of the passes recorded, then submitted to the queue
+    double             presentMs;      // the capture when asked, then the present
+};
+
 /**
  * Draws 'frame' and shows it: the textures of the images it uses made when
  * missing, its uploads copied, its vertices and indices sent in one write
  * each; its models first, with depth, in a pass of their own, then the 2D
  * over them; then present. With 'capturePath', also writes the
  * frame to that BMP file before showing it. False when the surface gave no
- * texture (it is configured again; the frame is not shown).
+ * texture (it is configured again; the frame is not shown). 'times' (may be
+ * null) receives how long its parts took (0 each for the parts not reached).
  */
-bool             drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath);
+bool             drawFrame(Renderer *renderer, const Frame *frame, const char *capturePath, DrawTimes *times);
 // (it draws into the texture acquireSurface took, else takes one itself)

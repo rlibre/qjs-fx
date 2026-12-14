@@ -35,6 +35,7 @@
 #include "game.h"
 #include "gpu_device.h"
 #include "graphics_module.h"
+#include "info_module.h"
 #include "input_module.h"
 #include "math3d_module.h"
 #include "memory.h"
@@ -190,7 +191,8 @@ int main(int argc, char **argv) {
     // its window, asked before the first frame; the window waits hidden
     char buildId[64];
     WindowSettings windowSettings;
-    readManifest(&reader, buildId, sizeof(buildId), &windowSettings);
+    PackageIcon icon;
+    readManifest(&reader, buildId, sizeof(buildId), &windowSettings, &icon);
 
     // SDL, the window, WebGPU on it, the renderer
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -222,8 +224,10 @@ int main(int argc, char **argv) {
     registerInputModule();
     registerMath3dModule();
     registerAudioModule();
+    registerInfoModule(&exchange);
+    readGpuInfo(gpu.adapter);
     startAudio();
-    askWindow(&exchange, &windowSettings);
+    askWindow(&exchange, &windowSettings, icon.png, icon.size);
 
     // the JS thread: the program, process.argv = [executable, arguments...]
     Game game = {};

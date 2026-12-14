@@ -534,6 +534,7 @@ public:
     JS_EXPORT(width) int width = 0;    // the window this frame, pixels
     JS_EXPORT(height) int height = 0;
     JS_EXPORT(devicePixelRatio) double devicePixelRatio = 1;  // its display scale (1.5 at 150 %)
+    JS_EXPORT(frameNumber) double frameNumber = 0;            // the number of the frame being built (frameTimes())
 
     js::Value          currentFont;    // the Font of print(), kept alive while the painter draws with it
     js::Value          currentGradient; // the Gradient of the shapes, kept alive while the painter paints with it
@@ -1082,12 +1083,53 @@ js::Value newConicGradientFunction(double x, double y, double startAngle) {
     return makeGradient(GRADIENT_CONIC, x, y, startAngle, 0.0);
 }
 
+/**
+ * frameTimes(): the times of the frames drawn since the last call, the
+ * oldest first: { frames: [{ frame, intervalMs, jsMs, renderMs, acquireMs,
+ * uploadMs, encodeMs, presentMs, batches }...], lost }.
+ */
+js::Value frameTimesFunction() {
+    JSContext *ctx = js::context();
+
+    // the frames drawn since the last call (a ring's worth at most)
+    FrameTiming *timings = (FrameTiming *)memory::allocate(FRAME_TIMING_COUNT * sizeof(FrameTiming));
+    uint64_t lost = 0;
+    int count = takeFrameTimings(context.exchange, timings, &lost);
+
+    // one plain object per frame
+    JSValue frames = JS_NewArray(ctx);
+
+    for (int i = 0; i < count; i++) {
+        const FrameTiming *timing = &timings[i];
+        JSValue entry = JS_NewObject(ctx);
+        JS_SetPropertyStr(ctx, entry, "frame", JS_NewInt64(ctx, (int64_t)timing->number));
+        JS_SetPropertyStr(ctx, entry, "intervalMs", JS_NewFloat64(ctx, timing->intervalMs));
+        JS_SetPropertyStr(ctx, entry, "jsMs", JS_NewFloat64(ctx, timing->jsMs));
+        JS_SetPropertyStr(ctx, entry, "renderMs", JS_NewFloat64(ctx, timing->renderMs));
+        JS_SetPropertyStr(ctx, entry, "acquireMs", JS_NewFloat64(ctx, timing->acquireMs));
+        JS_SetPropertyStr(ctx, entry, "uploadMs", JS_NewFloat64(ctx, timing->uploadMs));
+        JS_SetPropertyStr(ctx, entry, "encodeMs", JS_NewFloat64(ctx, timing->encodeMs));
+        JS_SetPropertyStr(ctx, entry, "presentMs", JS_NewFloat64(ctx, timing->presentMs));
+        JS_SetPropertyStr(ctx, entry, "batches", JS_NewInt32(ctx, timing->batches));
+        JS_SetPropertyUint32(ctx, frames, (uint32_t)i, entry);
+    }
+
+    memory::release(timings);
+
+    // with how many were lost (not read in time)
+    JSValue result = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, result, "frames", frames);
+    JS_SetPropertyStr(ctx, result, "lost", JS_NewInt64(ctx, (int64_t)lost));
+    return js::Value(ctx, result);
+}
+
 } // namespace
 
 /**
- * The "qjsfx/graphics" module: newImage, newFont, and its classes.
+ * The "qjsfx/graphics" module: newImage, newFont, frameTimes, and its classes.
  */
 JS_MODULE(graphics, module) {
+    JS_FUNCTION_AS(module, frameTimesFunction, "frameTimes");
     JS_FUNCTION_AS(module, newImageFunction, "newImage");
     JS_FUNCTION_AS(module, newFontFunction, "newFont");
     JS_FUNCTION_AS(module, newModelFunction, "newModel");
@@ -1147,5 +1189,14 @@ void setGraphicsSize(JSValueConst, int width, int height, float pixelRatio) {
         mainGraphics->width = width;
         mainGraphics->height = height;
         mainGraphics->devicePixelRatio = pixelRatio;
+    }
+}
+
+/**
+ * Sets 'frameNumber' of the drawing object.
+ */
+void setGraphicsFrameNumber(uint64_t number) {
+    if (mainGraphics != nullptr) {
+        mainGraphics->frameNumber = (double)number;
     }
 }

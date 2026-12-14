@@ -52,7 +52,7 @@
 import { compile } from "sys/compiler";
 import {
     KIND, KEY, VALUE, OBJECT_KIND, STEP_KIND, STOP_KIND, EXCEPTION_MODE, SLOT_KIND, GROUP, PAUSE_REASON,
-    PROPERTY, DEFAULT_MAX_MESSAGE, encodeStops, splitStops,
+    PROPERTY, DEFAULT_MAX_MESSAGE, encodeStops, splitStops, stopsSize,
 } from "qjsfx:protocol";
 import { VARIABLE_FLAG } from "qjsfx:debuginfo";
 import { DeviceError } from "qjsfx:device";
@@ -75,7 +75,8 @@ export class DebugSession {
      * device: an opened qjsfx:device Device, with a session (hello) done;
      * index: a qjsfx:debuginfo PackageIndex;
      * handlers: onPaused(pause), onResumed(), onScriptLoaded(module, script),
-     * onStarted(pkg, buildId), onExited(code), onError(error)
+     * onStarted(pkg, buildId), onExited(code), onError(error),
+     * onWarning(text): something the user should know, the session goes on
      */
     constructor(device, index, handlers = {}) {
         this.device = device;
@@ -303,11 +304,46 @@ export class DebugSession {
         const moduleBytes = new TextEncoder().encode(module).length;
         const maxData = (this.device.maxMessage ?? DEFAULT_MAX_MESSAGE) - SET_STOPS_OVERHEAD - moduleBytes;
 
-        for (const group of splitStops(functions, maxData)) {
+        // statement stops: a function whose stops do not fit in one message
+        // is left without them (qjsx 2026-12-09: it broke the session)
+        let sent = functions;
+        if (kind === STOP_KIND.STATEMENTS) {
+            sent = this.withoutTooLong(module, functions, maxData);
+        }
+
+        // the functions in groups that fit in a message
+        for (const group of splitStops(sent, maxData)) {
             await this.device.request(KIND.SET_STOPS, {
                 [KEY.MODULE]: module, [KEY.STOP_KIND]: kind, [KEY.DATA]: encodeStops(group),
             });
         }
+    }
+
+    /**
+     * The functions of 'module' whose stops fit in 'maxBytes'; each one left
+     * out is told by onWarning: pauses and steps do not stop in it.
+     */
+    withoutTooLong(module, functions, maxBytes) {
+        // the functions kept, in their order
+        const kept = [];
+
+        for (const entry of functions) {
+            // fits in one message: kept, nothing to tell
+            const fits = stopsSize(entry) <= maxBytes;
+            if (fits) {
+                kept.push(entry);
+                continue;
+            }
+
+            // too long: left out, and told
+            const script = this.package?.script(module);
+            const name = script?.functionName(entry.number) ?? `function ${entry.number}`;
+            const stops = entry.offsets.length;
+            this.handlers.onWarning?.(`${module}: ${name}() has too many statements (${stops} stops) for one `
+                + "message of qjsfx-run: pauses and steps will not stop in it");
+        }
+
+        return kept;
     }
 
     /**

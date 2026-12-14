@@ -62,11 +62,47 @@ local LODEPNG_DEFINES = {
     "LODEPNG_NO_COMPILE_CPP",
 }
 
+-- Measures (from qjsx, 2026-12-11), each in folders of its own so that the
+-- usual executables stay as they are:
+--   premake5 gmake --cc=gcc --shell=posix --opcode-stats
+--     every executed opcode and pair of opcodes counted by the interpreter
+--     (engine define QJSX_OPCODE_STATS, global __opcodeStats()):
+--     make -C build/stats config=release   (bin/stats/Release)
+--   premake5 gmake --cc=gcc --shell=posix --native-profiler
+--     where the JS thread is in the native code, sampled (QJSX_NATIVE_PROFILER,
+--     globals __nativeProfileStart / __nativeProfileStop, Windows only,
+--     common/runtime/native_profiler_win.cpp); the Profile configuration
+--     keeps the debug info that tools/profile/native-profile.sh reads:
+--     make -C build/profiler config=profile   (bin/profiler/Profile)
+newoption {
+    trigger = "opcode-stats",
+    description = "Measure build: count the opcodes executed (build/stats, bin/stats)",
+}
+local OPCODE_STATS = _OPTIONS["opcode-stats"] ~= nil
+
+newoption {
+    trigger = "native-profiler",
+    description = "Measure build: sample the native code of the JS thread (build/profiler, bin/profiler)",
+}
+local NATIVE_PROFILER = _OPTIONS["native-profiler"] ~= nil
+
 workspace "qjsfx"
-    configurations { "Debug", "Release" }
-    location "build"
-    targetdir "bin/%{cfg.buildcfg}"
-    objdir "build/obj/%{prj.name}/%{cfg.buildcfg}"
+    configurations { "Debug", "Release", "Profile" }
+    if OPCODE_STATS then
+        location "build/stats"
+        targetdir "bin/stats/%{cfg.buildcfg}"
+        objdir "build/stats/obj/%{prj.name}/%{cfg.buildcfg}"
+        defines { "QJSX_OPCODE_STATS" }
+    elseif NATIVE_PROFILER then
+        location "build/profiler"
+        targetdir "bin/profiler/%{cfg.buildcfg}"
+        objdir "build/profiler/obj/%{prj.name}/%{cfg.buildcfg}"
+        defines { "QJSX_NATIVE_PROFILER" }
+    else
+        location "build"
+        targetdir "bin/%{cfg.buildcfg}"
+        objdir "build/obj/%{prj.name}/%{cfg.buildcfg}"
+    end
 
     -- On Windows the executables are static: MinGW's runtime (libgcc,
     -- libstdc++, winpthread) is linked in. Else Windows takes the first
@@ -76,8 +112,11 @@ workspace "qjsfx"
     filter "system:windows"
         linkoptions { "-static" }
 
+    -- QJSFX_BUILD_CONFIG: the configuration's name, as a string, for the
+    -- programs (sys/info systemInfo().build.config: user, 2026-12-14, the
+    -- benchmarks say which build measured them)
     filter "configurations:Debug"
-        defines { "DEBUG" }
+        defines { "DEBUG", 'QJSFX_BUILD_CONFIG="Debug"' }
         symbols "On"
         optimize "Off"
 
@@ -86,11 +125,18 @@ workspace "qjsfx"
     -- objects of wgpu-native, already one section a function). Measured on
     -- the player (user, 2026-12-08: a smaller executable).
     filter "configurations:Release"
-        defines { "NDEBUG" }
+        defines { "NDEBUG", 'QJSFX_BUILD_CONFIG="Release"' }
         symbols "Off"
         optimize "Speed"
         buildoptions { "-ffunction-sections", "-fdata-sections" }
         linkoptions { "-s", "-Wl,--gc-sections" }
+
+    -- Profile: the code of Release with its debug info (the names of the
+    -- native profiler, tools/profile/native-profile.sh)
+    filter "configurations:Profile"
+        defines { "NDEBUG", 'QJSFX_BUILD_CONFIG="Profile"' }
+        symbols "On"
+        optimize "Speed"
 
     filter {}
 

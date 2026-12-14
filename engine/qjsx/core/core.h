@@ -300,6 +300,9 @@ JSBigInt *js_bigint_from_string(JSContext *ctx,
                                        const char *str, int radix);
 JSValue js_bigint_to_string1(JSContext *ctx, JSValueConst val, int radix);
 JSValue JS_CompactBigInt(JSContext *ctx, JSBigInt *p);
+/* qjsx: engine change AJ */
+BOOL js_parse_short_int(JSContext *ctx, const char *digits, int count,
+                        BOOL is_neg, JSValue *pval);
 JSValue js_atof(JSContext *ctx, const char *str, const char **pp,
                        int radix, int flags);
 JSValue JS_ToNumberFree(JSContext *ctx, JSValue val);
@@ -567,5 +570,10 @@ void js_debug_on_exception(JSContext *ctx, JSStackFrame *sf, const uint8_t *pc,
 void js_debug_mark_exception_reported(JSContext *ctx);
 void js_debug_exception_caught(JSRuntime *rt, JSFunctionBytecode *b, int handler_offset);
 void js_debug_forget_exception(JSRuntime *rt);
+
+#ifdef QJSX_OPCODE_STATS
+/* qjsx: measure (temporary): frees the counts of the opcodes (interpreter.c) */
+void js_free_opcode_stats(JSRuntime *rt);
+#endif
 
 #endif /* QUICKJS_CORE_H */

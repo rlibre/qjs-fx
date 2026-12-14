@@ -312,6 +312,22 @@ export class CdpServer {
     }
 
     /**
+     * The output of 'stream' (1: stdout, 2: stderr) still waiting for its line
+     * end: given to output() with one, and forgotten.
+     */
+    flushLine(stream) {
+        // nothing waits: nothing to show
+        const rest = this.lineBuffers[stream];
+        if (rest === "") {
+            return;
+        }
+
+        // forgotten, then shown with its line end
+        this.lineBuffers[stream] = "";
+        this.output(stream, `${rest}\n`);
+    }
+
+    /**
      * A line in the debug console of the client ('type': "log", "error", "info").
      */
     consoleMessage(type, text) {
@@ -341,6 +357,7 @@ export class CdpServer {
                 onStarted: () => this.onStarted(),
                 onExited: code => this.onExited(code),
                 onError: error => this.onStatus(`debugger: ${error.message}`),
+                onWarning: text => this.onStatus(`debugger: ${text}`),
             });
 
             this.session = session;
@@ -395,6 +412,12 @@ export class CdpServer {
      */
     onExited(code) {
         this.pause = null;
+
+        // the last output of the program without a line end: shown now, as a
+        // line of its own, before the end (qjsx 2026-12-09: it was lost)
+        this.flushLine(1);  // stdout
+        this.flushLine(2);  // stderr
+
         if (this.runtimeEnabled) {
             this.consoleMessage("info", `qjsfx: program ended (code ${code})`);
         }

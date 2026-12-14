@@ -32,3 +32,15 @@ extern const int     DEFAULT_ICON_PNG_COUNT;
  * wants). Nothing changes when a size cannot be decoded. Main thread.
  */
 void             setDefaultWindowIcon(SDL_Window *window);
+
+/**
+ * Gives 'window' the icon of a game: the PNG 'png' of 'size' bytes (from its
+ * package: a square of at most WINDOW_ICON_MAX_SIDE pixels, checked again
+ * before it is decoded). False, nothing changed, when it is not one. Main
+ * thread.
+ */
+bool             setWindowIconPng(SDL_Window *window, const uint8_t *png, size_t size);
+
+// The largest side of a game's icon, pixels (as the tool checks it:
+// tool/js/icon.js).
+constexpr unsigned WINDOW_ICON_MAX_SIDE = 256;

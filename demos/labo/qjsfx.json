@@ -1,0 +1,4 @@
+{
+    "name": "labo",
+    "window": { "title": "Labo", "width": 1280, "height": 800, "resizable": true, "msaa": 4 }
+}

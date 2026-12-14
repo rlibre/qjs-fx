@@ -111,6 +111,24 @@ declare function clearTimeout(id?: unknown): void;
 declare function clearInterval(id?: unknown): void;
 
 /**
+ * A clock for measures (the web's `performance`, its `now()` only).
+ */
+declare namespace performance {
+    /**
+     * Milliseconds since the program started, with a fraction below the
+     * millisecond (the clock counts nanoseconds). Monotonic: never goes
+     * backwards, unlike `Date.now()`, which follows the wall clock and
+     * counts whole milliseconds. The same clock as the `dt` of `update`.
+     *
+     * @example
+     * const begin = performance.now();
+     * work();
+     * console.log(`${(performance.now() - begin).toFixed(3)} ms`);
+     */
+    function now(): number;
+}
+
+/**
  * Encodes strings into UTF-8 bytes (UTF-8 is the only encoding).
  */
 declare class TextEncoder {
