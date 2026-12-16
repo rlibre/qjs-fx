@@ -1,25 +1,47 @@
 {
-    "//": "What the plugin opencv binds (tools/opencv/generate.js): the functions of these headers that OpenCV marks for its bindings and whose types the plugin converts, the classes listed (their objects, made by functions of cv), the constants of these headers, without the scopes and names listed.",
+    "//": "What the plugin opencv binds (tools/opencv/generate.js): the functions of these headers that OpenCV marks for its bindings and whose types the plugin converts, the classes listed (their objects, made by new or by functions of cv), the constants of these headers, without the scopes and names listed. No file name reaches OpenCV (files go through sys/fs): the arguments OpenCV marks as paths, and those of fileArguments, leave their variant out, unless a guard of opencv_convert.h checks it (FileStorage: in memory only). views: a class whose objects point into an object of another without owning it (a FileNode into its FileStorage): each keeps that object alive. skipFunctions: functions, and methods 'Class.method', left out by hand (FileStorage.open: it would read new content under the nodes of the old; new FileStorage does it).",
     "functionHeaders": [
         "opencv2/core.hpp",
-        "opencv2/imgproc.hpp"
+        "opencv2/imgproc.hpp",
+        "opencv2/objdetect.hpp"
     ],
     "constantHeaders": [
         "opencv2/core.hpp",
         "opencv2/core/base.hpp",
         "opencv2/core/types.hpp",
         "opencv2/core/utility.hpp",
-        "opencv2/imgproc.hpp"
+        "opencv2/core/persistence.hpp",
+        "opencv2/imgproc.hpp",
+        "opencv2/objdetect.hpp"
     ],
     "classes": [
         "CLAHE",
         "LineSegmentDetector",
         "GeneralizedHoughBallard",
-        "GeneralizedHoughGuil"
+        "GeneralizedHoughGuil",
+        "FileStorage",
+        "FileNode",
+        "CascadeClassifier"
     ],
+    "fileArguments": [
+        "CascadeClassifier.convert.oldcascade",
+        "CascadeClassifier.convert.newcascade"
+    ],
+    "guards": {
+        "FileStorage": {
+            "function": "cvjs::fileStorageInMemory",
+            "arguments": [
+                "flags"
+            ]
+        }
+    },
+    "views": {
+        "FileNode": "FileStorage"
+    },
     "skipFunctions": [
         "setRNGSeed",
-        "randShuffle"
+        "randShuffle",
+        "FileStorage.open"
     ],
     "skipConstantScopes": [
         "Mat",

@@ -29,6 +29,7 @@
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
+#include <opencv2/objdetect.hpp>
 
 #include <initializer_list>
 #include <string>
@@ -75,7 +76,9 @@ public:
     bool               given(int index) const;
 
     // ### Inputs: false (the variant refused, its reason kept) when the
-    // argument does not convert. 'name' names it in the reason.
+    // argument does not convert. 'name' names it in the reason. An integer
+    // (an int, or a field of a Size, a Point, a Rect...) is whole and of an
+    // int's range; a string holds no \0 (OpenCV would cut it there).
 
     bool               input(int index, const char *name, cv::Mat *out);
     bool               input(int index, const char *name, std::vector<cv::Mat> *out);
@@ -101,6 +104,20 @@ public:
     bool               input(int index, const char *name, std::vector<double> *out);
     bool               input(int index, const char *name, std::vector<cv::Point> *out);
     bool               input(int index, const char *name, std::vector<cv::Point2f> *out);
+    bool               input(int index, const char *name, std::vector<cv::Rect> *out);
+    bool               input(int index, const char *name, std::vector<std::string> *out);
+
+    /**
+     * An object of the JS class Wrapper (a class of the generated code,
+     * 'className' in the reason), not disposed: *out points to it, JS keeps
+     * owning it.
+     */
+    template<class Wrapper>
+    bool               wrapper(int index, const char *name, const char *className, Wrapper **out) {
+        *out = js::objectOf<Wrapper>(argument(index));
+        bool isObject = *out != nullptr && !(*out)->object.empty();
+        return isObject || refuse(index, name, className);
+    }
 
     /**
      * An optional input: kept as it is (its default) when not given.
@@ -170,6 +187,8 @@ public:
     JSValue            value(const std::vector<double> &numbers);
     JSValue            value(const std::vector<cv::Point> &points);
     JSValue            value(const std::vector<cv::Point2f> &points);
+    JSValue            value(const std::vector<cv::Rect> &rects);
+    JSValue            value(const std::vector<std::string> &texts);
 
     /**
      * The result of the call from the values 'values' (each owned): none
@@ -216,5 +235,15 @@ private:
     std::string        _reason;        // the first reason a variant was refused; "" for none
     std::vector<nd::Block *> _copies;  // the copies made for inputs, held until the end
 };
+
+// ### Guards (tools/opencv/bindings.json "guards") ###########################
+
+/**
+ * FileStorage(filename, flags): in memory only
+ * (FileStorage_MEMORY, 'filename' is then the content), as no file name
+ * reaches OpenCV: files go through sys/fs and its permissions. False after
+ * an Error otherwise.
+ */
+bool fileStorageInMemory(Call *call, int flags);
 
 } // namespace cvjs

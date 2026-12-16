@@ -18,8 +18,8 @@ using namespace cv;
 
 namespace jscv {
 
-// cv.CLAHE (JS class CLAHE): an object of OpenCV, held by its Ptr; made by
-// a function of cv (new gives an empty one).
+// cv.CLAHE (JS class CLAHE): an object of OpenCV, held by its Ptr;
+// made by a function of cv (new gives an empty one).
 class CLAHE {
     JS_CLASS(CLAHE);
 
@@ -32,14 +32,19 @@ public:
     JS_EXPORT(clear) js::Value clear(js::Args args);
 
     /**
+     * CLAHE.write(...): see the typings.
+     */
+    JS_EXPORT(write) js::Value write(js::Args args);
+
+    /**
+     * CLAHE.read(...): see the typings.
+     */
+    JS_EXPORT(read) js::Value read(js::Args args);
+
+    /**
      * CLAHE.empty(...): see the typings.
      */
     JS_EXPORT(empty) js::Value empty(js::Args args);
-
-    /**
-     * CLAHE.save(...): see the typings.
-     */
-    JS_EXPORT(save) js::Value save(js::Args args);
 
     /**
      * CLAHE.getDefaultName(...): see the typings.
@@ -92,8 +97,8 @@ public:
     JS_EXPORT(dispose) void dispose();
 };
 
-// cv.LineSegmentDetector (JS class LineSegmentDetector): an object of OpenCV, held by its Ptr; made by
-// a function of cv (new gives an empty one).
+// cv.LineSegmentDetector (JS class LineSegmentDetector): an object of OpenCV, held by its Ptr;
+// made by a function of cv (new gives an empty one).
 class LineSegmentDetector {
     JS_CLASS(LineSegmentDetector);
 
@@ -106,14 +111,19 @@ public:
     JS_EXPORT(clear) js::Value clear(js::Args args);
 
     /**
+     * LineSegmentDetector.write(...): see the typings.
+     */
+    JS_EXPORT(write) js::Value write(js::Args args);
+
+    /**
+     * LineSegmentDetector.read(...): see the typings.
+     */
+    JS_EXPORT(read) js::Value read(js::Args args);
+
+    /**
      * LineSegmentDetector.empty(...): see the typings.
      */
     JS_EXPORT(empty) js::Value empty(js::Args args);
-
-    /**
-     * LineSegmentDetector.save(...): see the typings.
-     */
-    JS_EXPORT(save) js::Value save(js::Args args);
 
     /**
      * LineSegmentDetector.getDefaultName(...): see the typings.
@@ -141,8 +151,8 @@ public:
     JS_EXPORT(dispose) void dispose();
 };
 
-// cv.GeneralizedHoughBallard (JS class GeneralizedHoughBallard): an object of OpenCV, held by its Ptr; made by
-// a function of cv (new gives an empty one).
+// cv.GeneralizedHoughBallard (JS class GeneralizedHoughBallard): an object of OpenCV, held by its Ptr;
+// made by a function of cv (new gives an empty one).
 class GeneralizedHoughBallard {
     JS_CLASS(GeneralizedHoughBallard);
 
@@ -155,14 +165,19 @@ public:
     JS_EXPORT(clear) js::Value clear(js::Args args);
 
     /**
+     * GeneralizedHoughBallard.write(...): see the typings.
+     */
+    JS_EXPORT(write) js::Value write(js::Args args);
+
+    /**
+     * GeneralizedHoughBallard.read(...): see the typings.
+     */
+    JS_EXPORT(read) js::Value read(js::Args args);
+
+    /**
      * GeneralizedHoughBallard.empty(...): see the typings.
      */
     JS_EXPORT(empty) js::Value empty(js::Args args);
-
-    /**
-     * GeneralizedHoughBallard.save(...): see the typings.
-     */
-    JS_EXPORT(save) js::Value save(js::Args args);
 
     /**
      * GeneralizedHoughBallard.getDefaultName(...): see the typings.
@@ -255,8 +270,8 @@ public:
     JS_EXPORT(dispose) void dispose();
 };
 
-// cv.GeneralizedHoughGuil (JS class GeneralizedHoughGuil): an object of OpenCV, held by its Ptr; made by
-// a function of cv (new gives an empty one).
+// cv.GeneralizedHoughGuil (JS class GeneralizedHoughGuil): an object of OpenCV, held by its Ptr;
+// made by a function of cv (new gives an empty one).
 class GeneralizedHoughGuil {
     JS_CLASS(GeneralizedHoughGuil);
 
@@ -269,14 +284,19 @@ public:
     JS_EXPORT(clear) js::Value clear(js::Args args);
 
     /**
+     * GeneralizedHoughGuil.write(...): see the typings.
+     */
+    JS_EXPORT(write) js::Value write(js::Args args);
+
+    /**
+     * GeneralizedHoughGuil.read(...): see the typings.
+     */
+    JS_EXPORT(read) js::Value read(js::Args args);
+
+    /**
      * GeneralizedHoughGuil.empty(...): see the typings.
      */
     JS_EXPORT(empty) js::Value empty(js::Args args);
-
-    /**
-     * GeneralizedHoughGuil.save(...): see the typings.
-     */
-    JS_EXPORT(save) js::Value save(js::Args args);
 
     /**
      * GeneralizedHoughGuil.getDefaultName(...): see the typings.
@@ -469,6 +489,249 @@ public:
     JS_EXPORT(dispose) void dispose();
 };
 
+// cv.FileStorage (JS class FileStorage): an object of OpenCV, held by its Ptr;
+// made by new (its constructors) or by OpenCV.
+class FileStorage {
+    JS_CLASS(FileStorage);
+
+public:
+    cv::Ptr<cv::FileStorage> object;  // empty once disposed
+
+    /**
+     * new cv.FileStorage(...): its constructors, see the typings.
+     */
+    js::Value init(js::Args args);
+
+    /**
+     * FileStorage.isOpened(...): see the typings.
+     */
+    JS_EXPORT(isOpened) js::Value isOpened(js::Args args);
+
+    /**
+     * FileStorage.release(...): see the typings.
+     */
+    JS_EXPORT(release) js::Value release(js::Args args);
+
+    /**
+     * FileStorage.releaseAndGetString(...): see the typings.
+     */
+    JS_EXPORT(releaseAndGetString) js::Value releaseAndGetString(js::Args args);
+
+    /**
+     * FileStorage.getFirstTopLevelNode(...): see the typings.
+     */
+    JS_EXPORT(getFirstTopLevelNode) js::Value getFirstTopLevelNode(js::Args args);
+
+    /**
+     * FileStorage.root(...): see the typings.
+     */
+    JS_EXPORT(root) js::Value root(js::Args args);
+
+    /**
+     * FileStorage.getNode(...): see the typings.
+     */
+    JS_EXPORT(getNode) js::Value getNode(js::Args args);
+
+    /**
+     * FileStorage.write(...): see the typings.
+     */
+    JS_EXPORT(write) js::Value write(js::Args args);
+
+    /**
+     * FileStorage.writeComment(...): see the typings.
+     */
+    JS_EXPORT(writeComment) js::Value writeComment(js::Args args);
+
+    /**
+     * FileStorage.startWriteStruct(...): see the typings.
+     */
+    JS_EXPORT(startWriteStruct) js::Value startWriteStruct(js::Args args);
+
+    /**
+     * FileStorage.endWriteStruct(...): see the typings.
+     */
+    JS_EXPORT(endWriteStruct) js::Value endWriteStruct(js::Args args);
+
+    /**
+     * FileStorage.getFormat(...): see the typings.
+     */
+    JS_EXPORT(getFormat) js::Value getFormat(js::Args args);
+
+    /**
+     * dispose(): lets go of the object of OpenCV now.
+     */
+    JS_EXPORT(dispose) void dispose();
+};
+
+// cv.FileNode (JS class FileNode): an object of OpenCV, held by its Ptr;
+// made by new (its constructors) or by OpenCV.
+class FileNode {
+    JS_CLASS(FileNode);
+
+public:
+    cv::Ptr<cv::FileNode> object;  // empty once disposed
+    cv::Ptr<cv::FileStorage> source;  // the FileStorage it points into, kept alive
+
+    /**
+     * new cv.FileNode(...): its constructors, see the typings.
+     */
+    js::Value init(js::Args args);
+
+    /**
+     * FileNode.getNode(...): see the typings.
+     */
+    JS_EXPORT(getNode) js::Value getNode(js::Args args);
+
+    /**
+     * FileNode.at(...): see the typings.
+     */
+    JS_EXPORT(at) js::Value at(js::Args args);
+
+    /**
+     * FileNode.keys(...): see the typings.
+     */
+    JS_EXPORT(keys) js::Value keys(js::Args args);
+
+    /**
+     * FileNode.type(...): see the typings.
+     */
+    JS_EXPORT(type) js::Value type(js::Args args);
+
+    /**
+     * FileNode.empty(...): see the typings.
+     */
+    JS_EXPORT(empty) js::Value empty(js::Args args);
+
+    /**
+     * FileNode.isNone(...): see the typings.
+     */
+    JS_EXPORT(isNone) js::Value isNone(js::Args args);
+
+    /**
+     * FileNode.isSeq(...): see the typings.
+     */
+    JS_EXPORT(isSeq) js::Value isSeq(js::Args args);
+
+    /**
+     * FileNode.isMap(...): see the typings.
+     */
+    JS_EXPORT(isMap) js::Value isMap(js::Args args);
+
+    /**
+     * FileNode.isInt(...): see the typings.
+     */
+    JS_EXPORT(isInt) js::Value isInt(js::Args args);
+
+    /**
+     * FileNode.isReal(...): see the typings.
+     */
+    JS_EXPORT(isReal) js::Value isReal(js::Args args);
+
+    /**
+     * FileNode.isString(...): see the typings.
+     */
+    JS_EXPORT(isString) js::Value isString(js::Args args);
+
+    /**
+     * FileNode.isNamed(...): see the typings.
+     */
+    JS_EXPORT(isNamed) js::Value isNamed(js::Args args);
+
+    /**
+     * FileNode.name(...): see the typings.
+     */
+    JS_EXPORT(name) js::Value name(js::Args args);
+
+    /**
+     * FileNode.size(...): see the typings.
+     */
+    JS_EXPORT(size) js::Value size(js::Args args);
+
+    /**
+     * FileNode.rawSize(...): see the typings.
+     */
+    JS_EXPORT(rawSize) js::Value rawSize(js::Args args);
+
+    /**
+     * FileNode.real(...): see the typings.
+     */
+    JS_EXPORT(real) js::Value real(js::Args args);
+
+    /**
+     * FileNode.string(...): see the typings.
+     */
+    JS_EXPORT(string) js::Value string(js::Args args);
+
+    /**
+     * FileNode.mat(...): see the typings.
+     */
+    JS_EXPORT(mat) js::Value mat(js::Args args);
+
+    /**
+     * dispose(): lets go of the object of OpenCV now.
+     */
+    JS_EXPORT(dispose) void dispose();
+};
+
+// cv.CascadeClassifier (JS class CascadeClassifier): an object of OpenCV, held by its Ptr;
+// made by new (its constructors) or by OpenCV.
+class CascadeClassifier {
+    JS_CLASS(CascadeClassifier);
+
+public:
+    cv::Ptr<cv::CascadeClassifier> object;  // empty once disposed
+
+    /**
+     * new cv.CascadeClassifier(...): its constructors, see the typings.
+     */
+    js::Value init(js::Args args);
+
+    /**
+     * CascadeClassifier.empty(...): see the typings.
+     */
+    JS_EXPORT(empty) js::Value empty(js::Args args);
+
+    /**
+     * CascadeClassifier.read(...): see the typings.
+     */
+    JS_EXPORT(read) js::Value read(js::Args args);
+
+    /**
+     * CascadeClassifier.detectMultiScale(...): see the typings.
+     */
+    JS_EXPORT(detectMultiScale) js::Value detectMultiScale(js::Args args);
+
+    /**
+     * CascadeClassifier.detectMultiScale2(...): see the typings.
+     */
+    JS_EXPORT(detectMultiScale2) js::Value detectMultiScale2(js::Args args);
+
+    /**
+     * CascadeClassifier.detectMultiScale3(...): see the typings.
+     */
+    JS_EXPORT(detectMultiScale3) js::Value detectMultiScale3(js::Args args);
+
+    /**
+     * CascadeClassifier.isOldFormatCascade(...): see the typings.
+     */
+    JS_EXPORT(isOldFormatCascade) js::Value isOldFormatCascade(js::Args args);
+
+    /**
+     * CascadeClassifier.getOriginalWindowSize(...): see the typings.
+     */
+    JS_EXPORT(getOriginalWindowSize) js::Value getOriginalWindowSize(js::Args args);
+
+    /**
+     * CascadeClassifier.getFeatureType(...): see the typings.
+     */
+    JS_EXPORT(getFeatureType) js::Value getFeatureType(js::Args args);
+
+    /**
+     * dispose(): lets go of the object of OpenCV now.
+     */
+    JS_EXPORT(dispose) void dispose();
+};
+
 } // namespace jscv
 
 // ### The functions and methods ################################################
@@ -492,6 +755,18 @@ JSValue wrapObject(cvjs::Call *call, const cv::Ptr<Object> &object) {
 
     created.object->object = object;
     return created.value.dup();
+}
+
+/**
+ * The view 'result' (a JS object of class View, when the call gave one)
+ * keeps alive 'source', the object of OpenCV it points into.
+ */
+template<class View, class Source>
+void keepSource(const js::Value &result, const cv::Ptr<Source> &source) {
+    View *view = js::objectOf<View>(result.get());
+    if (view != nullptr) {
+        view->source = source;
+    }
 }
 
 // borderInterpolate(p, len, borderType) -> retval
@@ -1147,8 +1422,8 @@ js::Value fn_LUT(js::Args args) {
     return call.refused("  LUT(src, lut[, dst]) -> dst");
 }
 
-// sum(src) -> retval
-bool sum_0(cvjs::Call *call, js::Value *result) {
+// sumElems(src) -> retval
+bool sumElems_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 1
     if (!call->hasArguments(1, 1)) {
         return false;
@@ -1174,15 +1449,15 @@ bool sum_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// cv.sum: its variants in their order.
-js::Value fn_sum(js::Args args) {
-    cvjs::Call call(args, "sum");
+// cv.sumElems: its variants in their order.
+js::Value fn_sumElems(js::Args args) {
+    cvjs::Call call(args, "sumElems");
     js::Value result;
-    if (sum_0(&call, &result)) {
+    if (sumElems_0(&call, &result)) {
         return result;
     }
 
-    return call.refused("  sum(src) -> retval");
+    return call.refused("  sumElems(src) -> retval");
 }
 
 // hasNonZero(src) -> retval
@@ -4369,8 +4644,64 @@ bool PCACompute_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// PCACompute(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues
+// PCACompute(data, mean, retainedVariance[, eigenvectors]) -> mean, eigenvectors
 bool PCACompute_1(cvjs::Call *call, js::Value *result) {
+    // its arguments: 3 to 4
+    if (!call->hasArguments(3, 4)) {
+        return false;
+    }
+
+    cv::Mat arg_data;
+    if (!call->input(0, "data", &arg_data)) {
+        return false;
+    }
+
+    cv::Mat arg_mean;
+    if (!call->input(1, "mean", &arg_mean)) {
+        return false;
+    }
+
+    double arg_retainedVariance;
+    if (!call->input(2, "retainedVariance", &arg_retainedVariance)) {
+        return false;
+    }
+
+    cv::Mat arg_eigenvectors;
+    if (!call->output(3, "eigenvectors", &arg_eigenvectors)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        cv::PCACompute(arg_data, arg_mean, arg_eigenvectors, arg_retainedVariance);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(arg_mean, 1), call->value(arg_eigenvectors, 3) });
+    return true;
+}
+
+// cv.PCACompute: its variants in their order.
+js::Value fn_PCACompute(js::Args args) {
+    cvjs::Call call(args, "PCACompute");
+    js::Value result;
+    if (PCACompute_0(&call, &result)) {
+        return result;
+    }
+
+    if (PCACompute_1(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  PCACompute(data, mean[, eigenvectors[, maxComponents]]) -> mean, eigenvectors\n  PCACompute(data, mean, retainedVariance[, eigenvectors]) -> mean, eigenvectors");
+}
+
+// PCACompute2(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues
+bool PCACompute2_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 2 to 5
     if (!call->hasArguments(2, 5)) {
         return false;
@@ -4415,49 +4746,8 @@ bool PCACompute_1(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// PCACompute(data, mean, retainedVariance[, eigenvectors]) -> mean, eigenvectors
-bool PCACompute_2(cvjs::Call *call, js::Value *result) {
-    // its arguments: 3 to 4
-    if (!call->hasArguments(3, 4)) {
-        return false;
-    }
-
-    cv::Mat arg_data;
-    if (!call->input(0, "data", &arg_data)) {
-        return false;
-    }
-
-    cv::Mat arg_mean;
-    if (!call->input(1, "mean", &arg_mean)) {
-        return false;
-    }
-
-    double arg_retainedVariance;
-    if (!call->input(2, "retainedVariance", &arg_retainedVariance)) {
-        return false;
-    }
-
-    cv::Mat arg_eigenvectors;
-    if (!call->output(3, "eigenvectors", &arg_eigenvectors)) {
-        return false;
-    }
-
-    // the call
-    bool ran = call->run([&]() {
-        cv::PCACompute(arg_data, arg_mean, arg_eigenvectors, arg_retainedVariance);
-    });
-    if (!ran) {
-        *result = js::Value();
-        return true;
-    }
-
-    // its results
-    *result = call->results({ call->value(arg_mean, 1), call->value(arg_eigenvectors, 3) });
-    return true;
-}
-
-// PCACompute(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues
-bool PCACompute_3(cvjs::Call *call, js::Value *result) {
+// PCACompute2(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues
+bool PCACompute2_1(cvjs::Call *call, js::Value *result) {
     // its arguments: 3 to 5
     if (!call->hasArguments(3, 5)) {
         return false;
@@ -4502,27 +4792,19 @@ bool PCACompute_3(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// cv.PCACompute: its variants in their order.
-js::Value fn_PCACompute(js::Args args) {
-    cvjs::Call call(args, "PCACompute");
+// cv.PCACompute2: its variants in their order.
+js::Value fn_PCACompute2(js::Args args) {
+    cvjs::Call call(args, "PCACompute2");
     js::Value result;
-    if (PCACompute_0(&call, &result)) {
+    if (PCACompute2_0(&call, &result)) {
         return result;
     }
 
-    if (PCACompute_1(&call, &result)) {
+    if (PCACompute2_1(&call, &result)) {
         return result;
     }
 
-    if (PCACompute_2(&call, &result)) {
-        return result;
-    }
-
-    if (PCACompute_3(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  PCACompute(data, mean[, eigenvectors[, maxComponents]]) -> mean, eigenvectors\n  PCACompute(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues\n  PCACompute(data, mean, retainedVariance[, eigenvectors]) -> mean, eigenvectors\n  PCACompute(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues");
+    return call.refused("  PCACompute2(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues\n  PCACompute2(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues");
 }
 
 // PCAProject(data, mean, eigenvectors[, result]) -> result
@@ -6915,8 +7197,23 @@ bool goodFeaturesToTrack_1(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality
-bool goodFeaturesToTrack_2(cvjs::Call *call, js::Value *result) {
+// cv.goodFeaturesToTrack: its variants in their order.
+js::Value fn_goodFeaturesToTrack(js::Args args) {
+    cvjs::Call call(args, "goodFeaturesToTrack");
+    js::Value result;
+    if (goodFeaturesToTrack_0(&call, &result)) {
+        return result;
+    }
+
+    if (goodFeaturesToTrack_1(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance[, corners[, mask[, blockSize[, useHarrisDetector[, k]]]]]) -> corners\n  goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance, mask, blockSize, gradientSize[, corners[, useHarrisDetector[, k]]]) -> corners");
+}
+
+// goodFeaturesToTrackWithQuality(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality
+bool goodFeaturesToTrackWithQuality_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 5 to 11
     if (!call->hasArguments(5, 11)) {
         return false;
@@ -6991,23 +7288,15 @@ bool goodFeaturesToTrack_2(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// cv.goodFeaturesToTrack: its variants in their order.
-js::Value fn_goodFeaturesToTrack(js::Args args) {
-    cvjs::Call call(args, "goodFeaturesToTrack");
+// cv.goodFeaturesToTrackWithQuality: its variants in their order.
+js::Value fn_goodFeaturesToTrackWithQuality(js::Args args) {
+    cvjs::Call call(args, "goodFeaturesToTrackWithQuality");
     js::Value result;
-    if (goodFeaturesToTrack_0(&call, &result)) {
+    if (goodFeaturesToTrackWithQuality_0(&call, &result)) {
         return result;
     }
 
-    if (goodFeaturesToTrack_1(&call, &result)) {
-        return result;
-    }
-
-    if (goodFeaturesToTrack_2(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance[, corners[, mask[, blockSize[, useHarrisDetector[, k]]]]]) -> corners\n  goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance, mask, blockSize, gradientSize[, corners[, useHarrisDetector[, k]]]) -> corners\n  goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality");
+    return call.refused("  goodFeaturesToTrackWithQuality(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality");
 }
 
 // HoughLines(image, rho, theta, threshold[, lines[, srn[, stn[, min_theta[, max_theta[, use_edgeval]]]]]]) -> lines
@@ -8263,8 +8552,8 @@ js::Value fn_warpPolar(js::Args args) {
     return call.refused("  warpPolar(src, dsize, center, maxRadius, flags[, dst]) -> dst");
 }
 
-// integral(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted
-bool integral_0(cvjs::Call *call, js::Value *result) {
+// integral3(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted
+bool integral3_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 6
     if (!call->hasArguments(1, 6)) {
         return false;
@@ -8314,8 +8603,19 @@ bool integral_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
+// cv.integral3: its variants in their order.
+js::Value fn_integral3(js::Args args) {
+    cvjs::Call call(args, "integral3");
+    js::Value result;
+    if (integral3_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  integral3(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted");
+}
+
 // integral(src[, sum[, sdepth]]) -> sum
-bool integral_1(cvjs::Call *call, js::Value *result) {
+bool integral_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 3
     if (!call->hasArguments(1, 3)) {
         return false;
@@ -8350,8 +8650,19 @@ bool integral_1(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// integral(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum
-bool integral_2(cvjs::Call *call, js::Value *result) {
+// cv.integral: its variants in their order.
+js::Value fn_integral(js::Args args) {
+    cvjs::Call call(args, "integral");
+    js::Value result;
+    if (integral_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  integral(src[, sum[, sdepth]]) -> sum");
+}
+
+// integral2(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum
+bool integral2_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 5
     if (!call->hasArguments(1, 5)) {
         return false;
@@ -8396,23 +8707,15 @@ bool integral_2(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
-// cv.integral: its variants in their order.
-js::Value fn_integral(js::Args args) {
-    cvjs::Call call(args, "integral");
+// cv.integral2: its variants in their order.
+js::Value fn_integral2(js::Args args) {
+    cvjs::Call call(args, "integral2");
     js::Value result;
-    if (integral_0(&call, &result)) {
+    if (integral2_0(&call, &result)) {
         return result;
     }
 
-    if (integral_1(&call, &result)) {
-        return result;
-    }
-
-    if (integral_2(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  integral(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted\n  integral(src[, sum[, sdepth]]) -> sum\n  integral(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum");
+    return call.refused("  integral2(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum");
 }
 
 // accumulate(src, dst[, mask]) -> dst
@@ -9544,8 +9847,8 @@ js::Value fn_grabCut(js::Args args) {
     return call.refused("  grabCut(img, mask, rect, bgdModel, fgdModel, iterCount[, mode]) -> mask, bgdModel, fgdModel");
 }
 
-// distanceTransform(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels
-bool distanceTransform_0(cvjs::Call *call, js::Value *result) {
+// distanceTransformWithLabels(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels
+bool distanceTransformWithLabels_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 3 to 6
     if (!call->hasArguments(3, 6)) {
         return false;
@@ -9595,8 +9898,19 @@ bool distanceTransform_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
+// cv.distanceTransformWithLabels: its variants in their order.
+js::Value fn_distanceTransformWithLabels(js::Args args) {
+    cvjs::Call call(args, "distanceTransformWithLabels");
+    js::Value result;
+    if (distanceTransformWithLabels_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  distanceTransformWithLabels(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels");
+}
+
 // distanceTransform(src, distanceType, maskSize[, dst[, dstType]]) -> dst
-bool distanceTransform_1(cvjs::Call *call, js::Value *result) {
+bool distanceTransform_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 3 to 5
     if (!call->hasArguments(3, 5)) {
         return false;
@@ -9649,11 +9963,7 @@ js::Value fn_distanceTransform(js::Args args) {
         return result;
     }
 
-    if (distanceTransform_1(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  distanceTransform(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels\n  distanceTransform(src, distanceType, maskSize[, dst[, dstType]]) -> dst");
+    return call.refused("  distanceTransform(src, distanceType, maskSize[, dst[, dstType]]) -> dst");
 }
 
 // floodFill(image, mask, seedPoint, newVal[, loDiff[, upDiff[, flags]]]) -> retval, image, mask, rect
@@ -10048,8 +10358,8 @@ js::Value fn_matchTemplate(js::Args args) {
     return call.refused("  matchTemplate(image, templ, method[, result[, mask]]) -> result");
 }
 
-// connectedComponents(image, connectivity, ltype, ccltype[, labels]) -> retval, labels
-bool connectedComponents_0(cvjs::Call *call, js::Value *result) {
+// connectedComponentsWithAlgorithm(image, connectivity, ltype, ccltype[, labels]) -> retval, labels
+bool connectedComponentsWithAlgorithm_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 4 to 5
     if (!call->hasArguments(4, 5)) {
         return false;
@@ -10095,8 +10405,19 @@ bool connectedComponents_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
+// cv.connectedComponentsWithAlgorithm: its variants in their order.
+js::Value fn_connectedComponentsWithAlgorithm(js::Args args) {
+    cvjs::Call call(args, "connectedComponentsWithAlgorithm");
+    js::Value result;
+    if (connectedComponentsWithAlgorithm_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  connectedComponentsWithAlgorithm(image, connectivity, ltype, ccltype[, labels]) -> retval, labels");
+}
+
 // connectedComponents(image[, labels[, connectivity[, ltype]]]) -> retval, labels
-bool connectedComponents_1(cvjs::Call *call, js::Value *result) {
+bool connectedComponents_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 4
     if (!call->hasArguments(1, 4)) {
         return false;
@@ -10145,15 +10466,11 @@ js::Value fn_connectedComponents(js::Args args) {
         return result;
     }
 
-    if (connectedComponents_1(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  connectedComponents(image, connectivity, ltype, ccltype[, labels]) -> retval, labels\n  connectedComponents(image[, labels[, connectivity[, ltype]]]) -> retval, labels");
+    return call.refused("  connectedComponents(image[, labels[, connectivity[, ltype]]]) -> retval, labels");
 }
 
-// connectedComponentsWithStats(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids
-bool connectedComponentsWithStats_0(cvjs::Call *call, js::Value *result) {
+// connectedComponentsWithStatsWithAlgorithm(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids
+bool connectedComponentsWithStatsWithAlgorithm_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 4 to 7
     if (!call->hasArguments(4, 7)) {
         return false;
@@ -10209,8 +10526,19 @@ bool connectedComponentsWithStats_0(cvjs::Call *call, js::Value *result) {
     return true;
 }
 
+// cv.connectedComponentsWithStatsWithAlgorithm: its variants in their order.
+js::Value fn_connectedComponentsWithStatsWithAlgorithm(js::Args args) {
+    cvjs::Call call(args, "connectedComponentsWithStatsWithAlgorithm");
+    js::Value result;
+    if (connectedComponentsWithStatsWithAlgorithm_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  connectedComponentsWithStatsWithAlgorithm(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids");
+}
+
 // connectedComponentsWithStats(image[, labels[, stats[, centroids[, connectivity[, ltype]]]]]) -> retval, labels, stats, centroids
-bool connectedComponentsWithStats_1(cvjs::Call *call, js::Value *result) {
+bool connectedComponentsWithStats_0(cvjs::Call *call, js::Value *result) {
     // its arguments: 1 to 6
     if (!call->hasArguments(1, 6)) {
         return false;
@@ -10269,11 +10597,7 @@ js::Value fn_connectedComponentsWithStats(js::Args args) {
         return result;
     }
 
-    if (connectedComponentsWithStats_1(&call, &result)) {
-        return result;
-    }
-
-    return call.refused("  connectedComponentsWithStats(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids\n  connectedComponentsWithStats(image[, labels[, stats[, centroids[, connectivity[, ltype]]]]]) -> retval, labels, stats, centroids");
+    return call.refused("  connectedComponentsWithStats(image[, labels[, stats[, centroids[, connectivity[, ltype]]]]]) -> retval, labels, stats, centroids");
 }
 
 // findContours(image, mode, method[, contours[, hierarchy[, offset]]]) -> contours, hierarchy
@@ -12646,6 +12970,54 @@ js::Value fn_getFontScaleFromHeight(js::Args args) {
     return call.refused("  getFontScaleFromHeight(fontFace, pixelHeight[, thickness]) -> retval");
 }
 
+// groupRectangles(rectList, groupThreshold[, eps]) -> rectList, weights
+bool groupRectangles_0(cvjs::Call *call, js::Value *result) {
+    // its arguments: 2 to 3
+    if (!call->hasArguments(2, 3)) {
+        return false;
+    }
+
+    std::vector<cv::Rect> arg_rectList;
+    if (!call->input(0, "rectList", &arg_rectList)) {
+        return false;
+    }
+
+    int arg_groupThreshold;
+    if (!call->input(1, "groupThreshold", &arg_groupThreshold)) {
+        return false;
+    }
+
+    double arg_eps = 0.2;
+    if (!call->optional(2, "eps", &arg_eps)) {
+        return false;
+    }
+
+    std::vector<int> arg_weights{};
+    // the call
+    bool ran = call->run([&]() {
+        cv::groupRectangles(arg_rectList, arg_weights, arg_groupThreshold, arg_eps);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(arg_rectList), call->value(arg_weights) });
+    return true;
+}
+
+// cv.groupRectangles: its variants in their order.
+js::Value fn_groupRectangles(js::Args args) {
+    cvjs::Call call(args, "groupRectangles");
+    js::Value result;
+    if (groupRectangles_0(&call, &result)) {
+        return result;
+    }
+
+    return call.refused("  groupRectangles(rectList, groupThreshold[, eps]) -> rectList, weights");
+}
+
 // CLAHE.clear()
 bool CLAHE_clear_0(cvjs::Call *call, cv::CLAHE *self, js::Value *result) {
     // its arguments: 0 to 0
@@ -12680,6 +13052,123 @@ js::Value method_CLAHE_clear(cv::CLAHE *self, js::Args args) {
     }
 
     return call.refused("  CLAHE.clear()");
+}
+
+// CLAHE.write(fs)
+bool CLAHE_write_0(cvjs::Call *call, cv::CLAHE *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// CLAHE.write(fs, name)
+bool CLAHE_write_1(cvjs::Call *call, cv::CLAHE *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(1, "name", &arg_name)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object, arg_name);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.CLAHE.write: its variants in their order.
+js::Value method_CLAHE_write(cv::CLAHE *self, js::Args args) {
+    cvjs::Call call(args, "CLAHE.write");
+    if (self == nullptr) {
+        return js::fail("cv.CLAHE.write: the object is disposed");
+    }
+
+    js::Value result;
+    if (CLAHE_write_0(&call, self, &result)) {
+        return result;
+    }
+
+    if (CLAHE_write_1(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CLAHE.write(fs)\n  CLAHE.write(fs, name)");
+}
+
+// CLAHE.read(fn)
+bool CLAHE_read_0(cvjs::Call *call, cv::CLAHE *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileNode *arg_fn = nullptr;
+    if (!call->wrapper(0, "fn", "a FileNode", &arg_fn)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->read(*arg_fn->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.CLAHE.read: its variants in their order.
+js::Value method_CLAHE_read(cv::CLAHE *self, js::Args args) {
+    cvjs::Call call(args, "CLAHE.read");
+    if (self == nullptr) {
+        return js::fail("cv.CLAHE.read: the object is disposed");
+    }
+
+    js::Value result;
+    if (CLAHE_read_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CLAHE.read(fn)");
 }
 
 // CLAHE.empty() -> retval
@@ -12717,47 +13206,6 @@ js::Value method_CLAHE_empty(cv::CLAHE *self, js::Args args) {
     }
 
     return call.refused("  CLAHE.empty() -> retval");
-}
-
-// CLAHE.save(filename)
-bool CLAHE_save_0(cvjs::Call *call, cv::CLAHE *self, js::Value *result) {
-    // its arguments: 1 to 1
-    if (!call->hasArguments(1, 1)) {
-        return false;
-    }
-
-    std::string arg_filename;
-    if (!call->input(0, "filename", &arg_filename)) {
-        return false;
-    }
-
-    // the call
-    bool ran = call->run([&]() {
-        self->save(arg_filename);
-    });
-    if (!ran) {
-        *result = js::Value();
-        return true;
-    }
-
-    // its results
-    *result = call->results({  });
-    return true;
-}
-
-// cv.CLAHE.save: its variants in their order.
-js::Value method_CLAHE_save(cv::CLAHE *self, js::Args args) {
-    cvjs::Call call(args, "CLAHE.save");
-    if (self == nullptr) {
-        return js::fail("cv.CLAHE.save: the object is disposed");
-    }
-
-    js::Value result;
-    if (CLAHE_save_0(&call, self, &result)) {
-        return result;
-    }
-
-    return call.refused("  CLAHE.save(filename)");
 }
 
 // CLAHE.getDefaultName() -> retval
@@ -13149,6 +13597,123 @@ js::Value method_LineSegmentDetector_clear(cv::LineSegmentDetector *self, js::Ar
     return call.refused("  LineSegmentDetector.clear()");
 }
 
+// LineSegmentDetector.write(fs)
+bool LineSegmentDetector_write_0(cvjs::Call *call, cv::LineSegmentDetector *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// LineSegmentDetector.write(fs, name)
+bool LineSegmentDetector_write_1(cvjs::Call *call, cv::LineSegmentDetector *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(1, "name", &arg_name)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object, arg_name);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.LineSegmentDetector.write: its variants in their order.
+js::Value method_LineSegmentDetector_write(cv::LineSegmentDetector *self, js::Args args) {
+    cvjs::Call call(args, "LineSegmentDetector.write");
+    if (self == nullptr) {
+        return js::fail("cv.LineSegmentDetector.write: the object is disposed");
+    }
+
+    js::Value result;
+    if (LineSegmentDetector_write_0(&call, self, &result)) {
+        return result;
+    }
+
+    if (LineSegmentDetector_write_1(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  LineSegmentDetector.write(fs)\n  LineSegmentDetector.write(fs, name)");
+}
+
+// LineSegmentDetector.read(fn)
+bool LineSegmentDetector_read_0(cvjs::Call *call, cv::LineSegmentDetector *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileNode *arg_fn = nullptr;
+    if (!call->wrapper(0, "fn", "a FileNode", &arg_fn)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->read(*arg_fn->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.LineSegmentDetector.read: its variants in their order.
+js::Value method_LineSegmentDetector_read(cv::LineSegmentDetector *self, js::Args args) {
+    cvjs::Call call(args, "LineSegmentDetector.read");
+    if (self == nullptr) {
+        return js::fail("cv.LineSegmentDetector.read: the object is disposed");
+    }
+
+    js::Value result;
+    if (LineSegmentDetector_read_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  LineSegmentDetector.read(fn)");
+}
+
 // LineSegmentDetector.empty() -> retval
 bool LineSegmentDetector_empty_0(cvjs::Call *call, cv::LineSegmentDetector *self, js::Value *result) {
     // its arguments: 0 to 0
@@ -13184,47 +13749,6 @@ js::Value method_LineSegmentDetector_empty(cv::LineSegmentDetector *self, js::Ar
     }
 
     return call.refused("  LineSegmentDetector.empty() -> retval");
-}
-
-// LineSegmentDetector.save(filename)
-bool LineSegmentDetector_save_0(cvjs::Call *call, cv::LineSegmentDetector *self, js::Value *result) {
-    // its arguments: 1 to 1
-    if (!call->hasArguments(1, 1)) {
-        return false;
-    }
-
-    std::string arg_filename;
-    if (!call->input(0, "filename", &arg_filename)) {
-        return false;
-    }
-
-    // the call
-    bool ran = call->run([&]() {
-        self->save(arg_filename);
-    });
-    if (!ran) {
-        *result = js::Value();
-        return true;
-    }
-
-    // its results
-    *result = call->results({  });
-    return true;
-}
-
-// cv.LineSegmentDetector.save: its variants in their order.
-js::Value method_LineSegmentDetector_save(cv::LineSegmentDetector *self, js::Args args) {
-    cvjs::Call call(args, "LineSegmentDetector.save");
-    if (self == nullptr) {
-        return js::fail("cv.LineSegmentDetector.save: the object is disposed");
-    }
-
-    js::Value result;
-    if (LineSegmentDetector_save_0(&call, self, &result)) {
-        return result;
-    }
-
-    return call.refused("  LineSegmentDetector.save(filename)");
 }
 
 // LineSegmentDetector.getDefaultName() -> retval
@@ -13464,6 +13988,123 @@ js::Value method_GeneralizedHoughBallard_clear(cv::GeneralizedHoughBallard *self
     return call.refused("  GeneralizedHoughBallard.clear()");
 }
 
+// GeneralizedHoughBallard.write(fs)
+bool GeneralizedHoughBallard_write_0(cvjs::Call *call, cv::GeneralizedHoughBallard *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// GeneralizedHoughBallard.write(fs, name)
+bool GeneralizedHoughBallard_write_1(cvjs::Call *call, cv::GeneralizedHoughBallard *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(1, "name", &arg_name)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object, arg_name);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.GeneralizedHoughBallard.write: its variants in their order.
+js::Value method_GeneralizedHoughBallard_write(cv::GeneralizedHoughBallard *self, js::Args args) {
+    cvjs::Call call(args, "GeneralizedHoughBallard.write");
+    if (self == nullptr) {
+        return js::fail("cv.GeneralizedHoughBallard.write: the object is disposed");
+    }
+
+    js::Value result;
+    if (GeneralizedHoughBallard_write_0(&call, self, &result)) {
+        return result;
+    }
+
+    if (GeneralizedHoughBallard_write_1(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  GeneralizedHoughBallard.write(fs)\n  GeneralizedHoughBallard.write(fs, name)");
+}
+
+// GeneralizedHoughBallard.read(fn)
+bool GeneralizedHoughBallard_read_0(cvjs::Call *call, cv::GeneralizedHoughBallard *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileNode *arg_fn = nullptr;
+    if (!call->wrapper(0, "fn", "a FileNode", &arg_fn)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->read(*arg_fn->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.GeneralizedHoughBallard.read: its variants in their order.
+js::Value method_GeneralizedHoughBallard_read(cv::GeneralizedHoughBallard *self, js::Args args) {
+    cvjs::Call call(args, "GeneralizedHoughBallard.read");
+    if (self == nullptr) {
+        return js::fail("cv.GeneralizedHoughBallard.read: the object is disposed");
+    }
+
+    js::Value result;
+    if (GeneralizedHoughBallard_read_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  GeneralizedHoughBallard.read(fn)");
+}
+
 // GeneralizedHoughBallard.empty() -> retval
 bool GeneralizedHoughBallard_empty_0(cvjs::Call *call, cv::GeneralizedHoughBallard *self, js::Value *result) {
     // its arguments: 0 to 0
@@ -13499,47 +14140,6 @@ js::Value method_GeneralizedHoughBallard_empty(cv::GeneralizedHoughBallard *self
     }
 
     return call.refused("  GeneralizedHoughBallard.empty() -> retval");
-}
-
-// GeneralizedHoughBallard.save(filename)
-bool GeneralizedHoughBallard_save_0(cvjs::Call *call, cv::GeneralizedHoughBallard *self, js::Value *result) {
-    // its arguments: 1 to 1
-    if (!call->hasArguments(1, 1)) {
-        return false;
-    }
-
-    std::string arg_filename;
-    if (!call->input(0, "filename", &arg_filename)) {
-        return false;
-    }
-
-    // the call
-    bool ran = call->run([&]() {
-        self->save(arg_filename);
-    });
-    if (!ran) {
-        *result = js::Value();
-        return true;
-    }
-
-    // its results
-    *result = call->results({  });
-    return true;
-}
-
-// cv.GeneralizedHoughBallard.save: its variants in their order.
-js::Value method_GeneralizedHoughBallard_save(cv::GeneralizedHoughBallard *self, js::Args args) {
-    cvjs::Call call(args, "GeneralizedHoughBallard.save");
-    if (self == nullptr) {
-        return js::fail("cv.GeneralizedHoughBallard.save: the object is disposed");
-    }
-
-    js::Value result;
-    if (GeneralizedHoughBallard_save_0(&call, self, &result)) {
-        return result;
-    }
-
-    return call.refused("  GeneralizedHoughBallard.save(filename)");
 }
 
 // GeneralizedHoughBallard.getDefaultName() -> retval
@@ -14353,6 +14953,123 @@ js::Value method_GeneralizedHoughGuil_clear(cv::GeneralizedHoughGuil *self, js::
     return call.refused("  GeneralizedHoughGuil.clear()");
 }
 
+// GeneralizedHoughGuil.write(fs)
+bool GeneralizedHoughGuil_write_0(cvjs::Call *call, cv::GeneralizedHoughGuil *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// GeneralizedHoughGuil.write(fs, name)
+bool GeneralizedHoughGuil_write_1(cvjs::Call *call, cv::GeneralizedHoughGuil *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    jscv::FileStorage *arg_fs = nullptr;
+    if (!call->wrapper(0, "fs", "a FileStorage", &arg_fs)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(1, "name", &arg_name)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(*arg_fs->object, arg_name);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.GeneralizedHoughGuil.write: its variants in their order.
+js::Value method_GeneralizedHoughGuil_write(cv::GeneralizedHoughGuil *self, js::Args args) {
+    cvjs::Call call(args, "GeneralizedHoughGuil.write");
+    if (self == nullptr) {
+        return js::fail("cv.GeneralizedHoughGuil.write: the object is disposed");
+    }
+
+    js::Value result;
+    if (GeneralizedHoughGuil_write_0(&call, self, &result)) {
+        return result;
+    }
+
+    if (GeneralizedHoughGuil_write_1(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  GeneralizedHoughGuil.write(fs)\n  GeneralizedHoughGuil.write(fs, name)");
+}
+
+// GeneralizedHoughGuil.read(fn)
+bool GeneralizedHoughGuil_read_0(cvjs::Call *call, cv::GeneralizedHoughGuil *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileNode *arg_fn = nullptr;
+    if (!call->wrapper(0, "fn", "a FileNode", &arg_fn)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->read(*arg_fn->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.GeneralizedHoughGuil.read: its variants in their order.
+js::Value method_GeneralizedHoughGuil_read(cv::GeneralizedHoughGuil *self, js::Args args) {
+    cvjs::Call call(args, "GeneralizedHoughGuil.read");
+    if (self == nullptr) {
+        return js::fail("cv.GeneralizedHoughGuil.read: the object is disposed");
+    }
+
+    js::Value result;
+    if (GeneralizedHoughGuil_read_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  GeneralizedHoughGuil.read(fn)");
+}
+
 // GeneralizedHoughGuil.empty() -> retval
 bool GeneralizedHoughGuil_empty_0(cvjs::Call *call, cv::GeneralizedHoughGuil *self, js::Value *result) {
     // its arguments: 0 to 0
@@ -14388,47 +15105,6 @@ js::Value method_GeneralizedHoughGuil_empty(cv::GeneralizedHoughGuil *self, js::
     }
 
     return call.refused("  GeneralizedHoughGuil.empty() -> retval");
-}
-
-// GeneralizedHoughGuil.save(filename)
-bool GeneralizedHoughGuil_save_0(cvjs::Call *call, cv::GeneralizedHoughGuil *self, js::Value *result) {
-    // its arguments: 1 to 1
-    if (!call->hasArguments(1, 1)) {
-        return false;
-    }
-
-    std::string arg_filename;
-    if (!call->input(0, "filename", &arg_filename)) {
-        return false;
-    }
-
-    // the call
-    bool ran = call->run([&]() {
-        self->save(arg_filename);
-    });
-    if (!ran) {
-        *result = js::Value();
-        return true;
-    }
-
-    // its results
-    *result = call->results({  });
-    return true;
-}
-
-// cv.GeneralizedHoughGuil.save: its variants in their order.
-js::Value method_GeneralizedHoughGuil_save(cv::GeneralizedHoughGuil *self, js::Args args) {
-    cvjs::Call call(args, "GeneralizedHoughGuil.save");
-    if (self == nullptr) {
-        return js::fail("cv.GeneralizedHoughGuil.save: the object is disposed");
-    }
-
-    js::Value result;
-    if (GeneralizedHoughGuil_save_0(&call, self, &result)) {
-        return result;
-    }
-
-    return call.refused("  GeneralizedHoughGuil.save(filename)");
 }
 
 // GeneralizedHoughGuil.getDefaultName() -> retval
@@ -15986,6 +16662,1810 @@ js::Value method_GeneralizedHoughGuil_getPosThresh(cv::GeneralizedHoughGuil *sel
     return call.refused("  GeneralizedHoughGuil.getPosThresh() -> retval");
 }
 
+// FileStorage()
+bool FileStorage_new_0(cvjs::Call *call, cv::Ptr<cv::FileStorage> *constructed, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        *constructed = cv::makePtr<cv::FileStorage>();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// FileStorage(filename, flags[, encoding])
+bool FileStorage_new_1(cvjs::Call *call, cv::Ptr<cv::FileStorage> *constructed, js::Value *result) {
+    // its arguments: 2 to 3
+    if (!call->hasArguments(2, 3)) {
+        return false;
+    }
+
+    std::string arg_filename;
+    if (!call->input(0, "filename", &arg_filename)) {
+        return false;
+    }
+
+    int arg_flags;
+    if (!call->input(1, "flags", &arg_flags)) {
+        return false;
+    }
+
+    std::string arg_encoding = String();
+    if (!call->optional(2, "encoding", &arg_encoding)) {
+        return false;
+    }
+
+    // its guard (bindings.json)
+    if (!cvjs::fileStorageInMemory(call, arg_flags)) {
+        *result = js::Value();
+        return true;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        *constructed = cv::makePtr<cv::FileStorage>(arg_filename, arg_flags, arg_encoding);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage: its variants in their order.
+js::Value construct_FileStorage_new(cv::Ptr<cv::FileStorage> *constructed, js::Args args) {
+    cvjs::Call call(args, "FileStorage");
+    js::Value result;
+    if (FileStorage_new_0(&call, constructed, &result)) {
+        return result;
+    }
+
+    if (FileStorage_new_1(&call, constructed, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage()\n  FileStorage(filename, flags[, encoding])");
+}
+
+// FileStorage.isOpened() -> retval
+bool FileStorage_isOpened_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isOpened();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileStorage.isOpened: its variants in their order.
+js::Value method_FileStorage_isOpened(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.isOpened");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.isOpened: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_isOpened_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.isOpened() -> retval");
+}
+
+// FileStorage.release()
+bool FileStorage_release_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->release();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage.release: its variants in their order.
+js::Value method_FileStorage_release(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.release");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.release: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_release_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.release()");
+}
+
+// FileStorage.releaseAndGetString() -> retval
+bool FileStorage_releaseAndGetString_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    std::string retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (std::string)self->releaseAndGetString();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileStorage.releaseAndGetString: its variants in their order.
+js::Value method_FileStorage_releaseAndGetString(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.releaseAndGetString");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.releaseAndGetString: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_releaseAndGetString_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.releaseAndGetString() -> retval");
+}
+
+// FileStorage.getFirstTopLevelNode() -> retval
+bool FileStorage_getFirstTopLevelNode_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    cv::FileNode retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::FileNode)self->getFirstTopLevelNode();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ wrapObject<jscv::FileNode>(call, cv::makePtr<cv::FileNode>(retval)) });
+    return true;
+}
+
+// cv.FileStorage.getFirstTopLevelNode: its variants in their order.
+js::Value method_FileStorage_getFirstTopLevelNode(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.getFirstTopLevelNode");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.getFirstTopLevelNode: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_getFirstTopLevelNode_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.getFirstTopLevelNode() -> retval");
+}
+
+// FileStorage.root([streamidx]) -> retval
+bool FileStorage_root_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 1
+    if (!call->hasArguments(0, 1)) {
+        return false;
+    }
+
+    int arg_streamidx = 0;
+    if (!call->optional(0, "streamidx", &arg_streamidx)) {
+        return false;
+    }
+
+    cv::FileNode retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::FileNode)self->root(arg_streamidx);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ wrapObject<jscv::FileNode>(call, cv::makePtr<cv::FileNode>(retval)) });
+    return true;
+}
+
+// cv.FileStorage.root: its variants in their order.
+js::Value method_FileStorage_root(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.root");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.root: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_root_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.root([streamidx]) -> retval");
+}
+
+// FileStorage.getNode(nodename) -> retval
+bool FileStorage_getNode_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    std::string arg_nodename;
+    if (!call->input(0, "nodename", &arg_nodename)) {
+        return false;
+    }
+
+    cv::FileNode retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::FileNode)self->operator[](arg_nodename);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ wrapObject<jscv::FileNode>(call, cv::makePtr<cv::FileNode>(retval)) });
+    return true;
+}
+
+// cv.FileStorage.getNode: its variants in their order.
+js::Value method_FileStorage_getNode(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.getNode");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.getNode: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_getNode_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.getNode(nodename) -> retval");
+}
+
+// FileStorage.write(name, val)
+bool FileStorage_write_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    int arg_val;
+    if (!call->input(1, "val", &arg_val)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(arg_name, arg_val);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// FileStorage.write(name, val)
+bool FileStorage_write_1(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    double arg_val;
+    if (!call->input(1, "val", &arg_val)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(arg_name, arg_val);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// FileStorage.write(name, val)
+bool FileStorage_write_2(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    std::string arg_val;
+    if (!call->input(1, "val", &arg_val)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(arg_name, arg_val);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// FileStorage.write(name, val)
+bool FileStorage_write_3(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    cv::Mat arg_val;
+    if (!call->input(1, "val", &arg_val)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(arg_name, arg_val);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// FileStorage.write(name, val)
+bool FileStorage_write_4(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 2
+    if (!call->hasArguments(2, 2)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    std::vector<std::string> arg_val;
+    if (!call->input(1, "val", &arg_val)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->write(arg_name, arg_val);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage.write: its variants in their order.
+js::Value method_FileStorage_write(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.write");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.write: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_write_0(&call, self, &result)) {
+        return result;
+    }
+
+    if (FileStorage_write_1(&call, self, &result)) {
+        return result;
+    }
+
+    if (FileStorage_write_2(&call, self, &result)) {
+        return result;
+    }
+
+    if (FileStorage_write_3(&call, self, &result)) {
+        return result;
+    }
+
+    if (FileStorage_write_4(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.write(name, val)\n  FileStorage.write(name, val)\n  FileStorage.write(name, val)\n  FileStorage.write(name, val)\n  FileStorage.write(name, val)");
+}
+
+// FileStorage.writeComment(comment[, append])
+bool FileStorage_writeComment_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 1 to 2
+    if (!call->hasArguments(1, 2)) {
+        return false;
+    }
+
+    std::string arg_comment;
+    if (!call->input(0, "comment", &arg_comment)) {
+        return false;
+    }
+
+    bool arg_append = false;
+    if (!call->optional(1, "append", &arg_append)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->writeComment(arg_comment, arg_append);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage.writeComment: its variants in their order.
+js::Value method_FileStorage_writeComment(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.writeComment");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.writeComment: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_writeComment_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.writeComment(comment[, append])");
+}
+
+// FileStorage.startWriteStruct(name, flags[, typeName])
+bool FileStorage_startWriteStruct_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 2 to 3
+    if (!call->hasArguments(2, 3)) {
+        return false;
+    }
+
+    std::string arg_name;
+    if (!call->input(0, "name", &arg_name)) {
+        return false;
+    }
+
+    int arg_flags;
+    if (!call->input(1, "flags", &arg_flags)) {
+        return false;
+    }
+
+    std::string arg_typeName = String();
+    if (!call->optional(2, "typeName", &arg_typeName)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->startWriteStruct(arg_name, arg_flags, arg_typeName);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage.startWriteStruct: its variants in their order.
+js::Value method_FileStorage_startWriteStruct(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.startWriteStruct");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.startWriteStruct: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_startWriteStruct_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.startWriteStruct(name, flags[, typeName])");
+}
+
+// FileStorage.endWriteStruct()
+bool FileStorage_endWriteStruct_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        self->endWriteStruct();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileStorage.endWriteStruct: its variants in their order.
+js::Value method_FileStorage_endWriteStruct(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.endWriteStruct");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.endWriteStruct: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_endWriteStruct_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.endWriteStruct()");
+}
+
+// FileStorage.getFormat() -> retval
+bool FileStorage_getFormat_0(cvjs::Call *call, cv::FileStorage *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    int retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (int)self->getFormat();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileStorage.getFormat: its variants in their order.
+js::Value method_FileStorage_getFormat(cv::FileStorage *self, js::Args args) {
+    cvjs::Call call(args, "FileStorage.getFormat");
+    if (self == nullptr) {
+        return js::fail("cv.FileStorage.getFormat: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileStorage_getFormat_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileStorage.getFormat() -> retval");
+}
+
+// FileNode()
+bool FileNode_new_0(cvjs::Call *call, cv::Ptr<cv::FileNode> *constructed, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        *constructed = cv::makePtr<cv::FileNode>();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.FileNode: its variants in their order.
+js::Value construct_FileNode_new(cv::Ptr<cv::FileNode> *constructed, js::Args args) {
+    cvjs::Call call(args, "FileNode");
+    js::Value result;
+    if (FileNode_new_0(&call, constructed, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode()");
+}
+
+// FileNode.getNode(nodename) -> retval
+bool FileNode_getNode_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    std::string arg_nodename;
+    if (!call->input(0, "nodename", &arg_nodename)) {
+        return false;
+    }
+
+    cv::FileNode retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::FileNode)self->operator[](arg_nodename);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ wrapObject<jscv::FileNode>(call, cv::makePtr<cv::FileNode>(retval)) });
+    return true;
+}
+
+// cv.FileNode.getNode: its variants in their order.
+js::Value method_FileNode_getNode(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.getNode");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.getNode: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_getNode_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.getNode(nodename) -> retval");
+}
+
+// FileNode.at(i) -> retval
+bool FileNode_at_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    int arg_i;
+    if (!call->input(0, "i", &arg_i)) {
+        return false;
+    }
+
+    cv::FileNode retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::FileNode)self->operator[](arg_i);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ wrapObject<jscv::FileNode>(call, cv::makePtr<cv::FileNode>(retval)) });
+    return true;
+}
+
+// cv.FileNode.at: its variants in their order.
+js::Value method_FileNode_at(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.at");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.at: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_at_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.at(i) -> retval");
+}
+
+// FileNode.keys() -> retval
+bool FileNode_keys_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    std::vector<std::string> retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (std::vector<std::string>)self->keys();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.keys: its variants in their order.
+js::Value method_FileNode_keys(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.keys");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.keys: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_keys_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.keys() -> retval");
+}
+
+// FileNode.type() -> retval
+bool FileNode_type_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    int retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (int)self->type();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.type: its variants in their order.
+js::Value method_FileNode_type(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.type");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.type: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_type_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.type() -> retval");
+}
+
+// FileNode.empty() -> retval
+bool FileNode_empty_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->empty();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.empty: its variants in their order.
+js::Value method_FileNode_empty(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.empty");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.empty: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_empty_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.empty() -> retval");
+}
+
+// FileNode.isNone() -> retval
+bool FileNode_isNone_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isNone();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isNone: its variants in their order.
+js::Value method_FileNode_isNone(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isNone");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isNone: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isNone_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isNone() -> retval");
+}
+
+// FileNode.isSeq() -> retval
+bool FileNode_isSeq_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isSeq();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isSeq: its variants in their order.
+js::Value method_FileNode_isSeq(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isSeq");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isSeq: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isSeq_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isSeq() -> retval");
+}
+
+// FileNode.isMap() -> retval
+bool FileNode_isMap_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isMap();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isMap: its variants in their order.
+js::Value method_FileNode_isMap(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isMap");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isMap: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isMap_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isMap() -> retval");
+}
+
+// FileNode.isInt() -> retval
+bool FileNode_isInt_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isInt();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isInt: its variants in their order.
+js::Value method_FileNode_isInt(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isInt");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isInt: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isInt_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isInt() -> retval");
+}
+
+// FileNode.isReal() -> retval
+bool FileNode_isReal_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isReal();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isReal: its variants in their order.
+js::Value method_FileNode_isReal(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isReal");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isReal: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isReal_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isReal() -> retval");
+}
+
+// FileNode.isString() -> retval
+bool FileNode_isString_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isString();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isString: its variants in their order.
+js::Value method_FileNode_isString(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isString");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isString: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isString_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isString() -> retval");
+}
+
+// FileNode.isNamed() -> retval
+bool FileNode_isNamed_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isNamed();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.isNamed: its variants in their order.
+js::Value method_FileNode_isNamed(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.isNamed");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.isNamed: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_isNamed_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.isNamed() -> retval");
+}
+
+// FileNode.name() -> retval
+bool FileNode_name_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    std::string retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (std::string)self->name();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.name: its variants in their order.
+js::Value method_FileNode_name(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.name");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.name: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_name_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.name() -> retval");
+}
+
+// FileNode.size() -> retval
+bool FileNode_size_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    size_t retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (size_t)self->size();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.size: its variants in their order.
+js::Value method_FileNode_size(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.size");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.size: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_size_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.size() -> retval");
+}
+
+// FileNode.rawSize() -> retval
+bool FileNode_rawSize_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    size_t retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (size_t)self->rawSize();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.rawSize: its variants in their order.
+js::Value method_FileNode_rawSize(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.rawSize");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.rawSize: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_rawSize_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.rawSize() -> retval");
+}
+
+// FileNode.real() -> retval
+bool FileNode_real_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    double retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (double)self->real();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.real: its variants in their order.
+js::Value method_FileNode_real(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.real");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.real: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_real_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.real() -> retval");
+}
+
+// FileNode.string() -> retval
+bool FileNode_string_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    std::string retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (std::string)self->string();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.string: its variants in their order.
+js::Value method_FileNode_string(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.string");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.string: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_string_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.string() -> retval");
+}
+
+// FileNode.mat() -> retval
+bool FileNode_mat_0(cvjs::Call *call, cv::FileNode *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    cv::Mat retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::Mat)self->mat();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.FileNode.mat: its variants in their order.
+js::Value method_FileNode_mat(cv::FileNode *self, js::Args args) {
+    cvjs::Call call(args, "FileNode.mat");
+    if (self == nullptr) {
+        return js::fail("cv.FileNode.mat: the object is disposed");
+    }
+
+    js::Value result;
+    if (FileNode_mat_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  FileNode.mat() -> retval");
+}
+
+// CascadeClassifier()
+bool CascadeClassifier_new_0(cvjs::Call *call, cv::Ptr<cv::CascadeClassifier> *constructed, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    // the call
+    bool ran = call->run([&]() {
+        *constructed = cv::makePtr<cv::CascadeClassifier>();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({  });
+    return true;
+}
+
+// cv.CascadeClassifier: its variants in their order.
+js::Value construct_CascadeClassifier_new(cv::Ptr<cv::CascadeClassifier> *constructed, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier");
+    js::Value result;
+    if (CascadeClassifier_new_0(&call, constructed, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier()");
+}
+
+// CascadeClassifier.empty() -> retval
+bool CascadeClassifier_empty_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->empty();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.CascadeClassifier.empty: its variants in their order.
+js::Value method_CascadeClassifier_empty(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.empty");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.empty: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_empty_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.empty() -> retval");
+}
+
+// CascadeClassifier.read(node) -> retval
+bool CascadeClassifier_read_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 1 to 1
+    if (!call->hasArguments(1, 1)) {
+        return false;
+    }
+
+    jscv::FileNode *arg_node = nullptr;
+    if (!call->wrapper(0, "node", "a FileNode", &arg_node)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->read(*arg_node->object);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.CascadeClassifier.read: its variants in their order.
+js::Value method_CascadeClassifier_read(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.read");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.read: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_read_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.read(node) -> retval");
+}
+
+// CascadeClassifier.detectMultiScale(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects
+bool CascadeClassifier_detectMultiScale_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 1 to 6
+    if (!call->hasArguments(1, 6)) {
+        return false;
+    }
+
+    cv::Mat arg_image;
+    if (!call->input(0, "image", &arg_image)) {
+        return false;
+    }
+
+    double arg_scaleFactor = 1.1;
+    if (!call->optional(1, "scaleFactor", &arg_scaleFactor)) {
+        return false;
+    }
+
+    int arg_minNeighbors = 3;
+    if (!call->optional(2, "minNeighbors", &arg_minNeighbors)) {
+        return false;
+    }
+
+    int arg_flags = 0;
+    if (!call->optional(3, "flags", &arg_flags)) {
+        return false;
+    }
+
+    cv::Size arg_minSize = Size();
+    if (!call->optional(4, "minSize", &arg_minSize)) {
+        return false;
+    }
+
+    cv::Size arg_maxSize = Size();
+    if (!call->optional(5, "maxSize", &arg_maxSize)) {
+        return false;
+    }
+
+    std::vector<cv::Rect> arg_objects{};
+    // the call
+    bool ran = call->run([&]() {
+        self->detectMultiScale(arg_image, arg_objects, arg_scaleFactor, arg_minNeighbors, arg_flags, arg_minSize, arg_maxSize);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(arg_objects) });
+    return true;
+}
+
+// cv.CascadeClassifier.detectMultiScale: its variants in their order.
+js::Value method_CascadeClassifier_detectMultiScale(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.detectMultiScale");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.detectMultiScale: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_detectMultiScale_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.detectMultiScale(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects");
+}
+
+// CascadeClassifier.detectMultiScale2(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects, numDetections
+bool CascadeClassifier_detectMultiScale2_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 1 to 6
+    if (!call->hasArguments(1, 6)) {
+        return false;
+    }
+
+    cv::Mat arg_image;
+    if (!call->input(0, "image", &arg_image)) {
+        return false;
+    }
+
+    double arg_scaleFactor = 1.1;
+    if (!call->optional(1, "scaleFactor", &arg_scaleFactor)) {
+        return false;
+    }
+
+    int arg_minNeighbors = 3;
+    if (!call->optional(2, "minNeighbors", &arg_minNeighbors)) {
+        return false;
+    }
+
+    int arg_flags = 0;
+    if (!call->optional(3, "flags", &arg_flags)) {
+        return false;
+    }
+
+    cv::Size arg_minSize = Size();
+    if (!call->optional(4, "minSize", &arg_minSize)) {
+        return false;
+    }
+
+    cv::Size arg_maxSize = Size();
+    if (!call->optional(5, "maxSize", &arg_maxSize)) {
+        return false;
+    }
+
+    std::vector<cv::Rect> arg_objects{};
+    std::vector<int> arg_numDetections{};
+    // the call
+    bool ran = call->run([&]() {
+        self->detectMultiScale(arg_image, arg_objects, arg_numDetections, arg_scaleFactor, arg_minNeighbors, arg_flags, arg_minSize, arg_maxSize);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(arg_objects), call->value(arg_numDetections) });
+    return true;
+}
+
+// cv.CascadeClassifier.detectMultiScale2: its variants in their order.
+js::Value method_CascadeClassifier_detectMultiScale2(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.detectMultiScale2");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.detectMultiScale2: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_detectMultiScale2_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.detectMultiScale2(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects, numDetections");
+}
+
+// CascadeClassifier.detectMultiScale3(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize[, outputRejectLevels]]]]]]) -> objects, rejectLevels, levelWeights
+bool CascadeClassifier_detectMultiScale3_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 1 to 7
+    if (!call->hasArguments(1, 7)) {
+        return false;
+    }
+
+    cv::Mat arg_image;
+    if (!call->input(0, "image", &arg_image)) {
+        return false;
+    }
+
+    double arg_scaleFactor = 1.1;
+    if (!call->optional(1, "scaleFactor", &arg_scaleFactor)) {
+        return false;
+    }
+
+    int arg_minNeighbors = 3;
+    if (!call->optional(2, "minNeighbors", &arg_minNeighbors)) {
+        return false;
+    }
+
+    int arg_flags = 0;
+    if (!call->optional(3, "flags", &arg_flags)) {
+        return false;
+    }
+
+    cv::Size arg_minSize = Size();
+    if (!call->optional(4, "minSize", &arg_minSize)) {
+        return false;
+    }
+
+    cv::Size arg_maxSize = Size();
+    if (!call->optional(5, "maxSize", &arg_maxSize)) {
+        return false;
+    }
+
+    bool arg_outputRejectLevels = false;
+    if (!call->optional(6, "outputRejectLevels", &arg_outputRejectLevels)) {
+        return false;
+    }
+
+    std::vector<cv::Rect> arg_objects{};
+    std::vector<int> arg_rejectLevels{};
+    std::vector<double> arg_levelWeights{};
+    // the call
+    bool ran = call->run([&]() {
+        self->detectMultiScale(arg_image, arg_objects, arg_rejectLevels, arg_levelWeights, arg_scaleFactor, arg_minNeighbors, arg_flags, arg_minSize, arg_maxSize, arg_outputRejectLevels);
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(arg_objects), call->value(arg_rejectLevels), call->value(arg_levelWeights) });
+    return true;
+}
+
+// cv.CascadeClassifier.detectMultiScale3: its variants in their order.
+js::Value method_CascadeClassifier_detectMultiScale3(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.detectMultiScale3");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.detectMultiScale3: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_detectMultiScale3_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.detectMultiScale3(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize[, outputRejectLevels]]]]]]) -> objects, rejectLevels, levelWeights");
+}
+
+// CascadeClassifier.isOldFormatCascade() -> retval
+bool CascadeClassifier_isOldFormatCascade_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    bool retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (bool)self->isOldFormatCascade();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.CascadeClassifier.isOldFormatCascade: its variants in their order.
+js::Value method_CascadeClassifier_isOldFormatCascade(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.isOldFormatCascade");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.isOldFormatCascade: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_isOldFormatCascade_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.isOldFormatCascade() -> retval");
+}
+
+// CascadeClassifier.getOriginalWindowSize() -> retval
+bool CascadeClassifier_getOriginalWindowSize_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    cv::Size retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (cv::Size)self->getOriginalWindowSize();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.CascadeClassifier.getOriginalWindowSize: its variants in their order.
+js::Value method_CascadeClassifier_getOriginalWindowSize(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.getOriginalWindowSize");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.getOriginalWindowSize: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_getOriginalWindowSize_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.getOriginalWindowSize() -> retval");
+}
+
+// CascadeClassifier.getFeatureType() -> retval
+bool CascadeClassifier_getFeatureType_0(cvjs::Call *call, cv::CascadeClassifier *self, js::Value *result) {
+    // its arguments: 0 to 0
+    if (!call->hasArguments(0, 0)) {
+        return false;
+    }
+
+    int retval{};
+    // the call
+    bool ran = call->run([&]() {
+        retval = (int)self->getFeatureType();
+    });
+    if (!ran) {
+        *result = js::Value();
+        return true;
+    }
+
+    // its results
+    *result = call->results({ call->value(retval) });
+    return true;
+}
+
+// cv.CascadeClassifier.getFeatureType: its variants in their order.
+js::Value method_CascadeClassifier_getFeatureType(cv::CascadeClassifier *self, js::Args args) {
+    cvjs::Call call(args, "CascadeClassifier.getFeatureType");
+    if (self == nullptr) {
+        return js::fail("cv.CascadeClassifier.getFeatureType: the object is disposed");
+    }
+
+    js::Value result;
+    if (CascadeClassifier_getFeatureType_0(&call, self, &result)) {
+        return result;
+    }
+
+    return call.refused("  CascadeClassifier.getFeatureType() -> retval");
+}
+
 } // namespace
 
 /**
@@ -15996,17 +18476,24 @@ js::Value jscv::CLAHE::clear(js::Args args) {
 }
 
 /**
+ * CLAHE.write: its dispatcher.
+ */
+js::Value jscv::CLAHE::write(js::Args args) {
+    return method_CLAHE_write(object.get(), args);
+}
+
+/**
+ * CLAHE.read: its dispatcher.
+ */
+js::Value jscv::CLAHE::read(js::Args args) {
+    return method_CLAHE_read(object.get(), args);
+}
+
+/**
  * CLAHE.empty: its dispatcher.
  */
 js::Value jscv::CLAHE::empty(js::Args args) {
     return method_CLAHE_empty(object.get(), args);
-}
-
-/**
- * CLAHE.save: its dispatcher.
- */
-js::Value jscv::CLAHE::save(js::Args args) {
-    return method_CLAHE_save(object.get(), args);
 }
 
 /**
@@ -16087,17 +18574,24 @@ js::Value jscv::LineSegmentDetector::clear(js::Args args) {
 }
 
 /**
+ * LineSegmentDetector.write: its dispatcher.
+ */
+js::Value jscv::LineSegmentDetector::write(js::Args args) {
+    return method_LineSegmentDetector_write(object.get(), args);
+}
+
+/**
+ * LineSegmentDetector.read: its dispatcher.
+ */
+js::Value jscv::LineSegmentDetector::read(js::Args args) {
+    return method_LineSegmentDetector_read(object.get(), args);
+}
+
+/**
  * LineSegmentDetector.empty: its dispatcher.
  */
 js::Value jscv::LineSegmentDetector::empty(js::Args args) {
     return method_LineSegmentDetector_empty(object.get(), args);
-}
-
-/**
- * LineSegmentDetector.save: its dispatcher.
- */
-js::Value jscv::LineSegmentDetector::save(js::Args args) {
-    return method_LineSegmentDetector_save(object.get(), args);
 }
 
 /**
@@ -16143,17 +18637,24 @@ js::Value jscv::GeneralizedHoughBallard::clear(js::Args args) {
 }
 
 /**
+ * GeneralizedHoughBallard.write: its dispatcher.
+ */
+js::Value jscv::GeneralizedHoughBallard::write(js::Args args) {
+    return method_GeneralizedHoughBallard_write(object.get(), args);
+}
+
+/**
+ * GeneralizedHoughBallard.read: its dispatcher.
+ */
+js::Value jscv::GeneralizedHoughBallard::read(js::Args args) {
+    return method_GeneralizedHoughBallard_read(object.get(), args);
+}
+
+/**
  * GeneralizedHoughBallard.empty: its dispatcher.
  */
 js::Value jscv::GeneralizedHoughBallard::empty(js::Args args) {
     return method_GeneralizedHoughBallard_empty(object.get(), args);
-}
-
-/**
- * GeneralizedHoughBallard.save: its dispatcher.
- */
-js::Value jscv::GeneralizedHoughBallard::save(js::Args args) {
-    return method_GeneralizedHoughBallard_save(object.get(), args);
 }
 
 /**
@@ -16290,17 +18791,24 @@ js::Value jscv::GeneralizedHoughGuil::clear(js::Args args) {
 }
 
 /**
+ * GeneralizedHoughGuil.write: its dispatcher.
+ */
+js::Value jscv::GeneralizedHoughGuil::write(js::Args args) {
+    return method_GeneralizedHoughGuil_write(object.get(), args);
+}
+
+/**
+ * GeneralizedHoughGuil.read: its dispatcher.
+ */
+js::Value jscv::GeneralizedHoughGuil::read(js::Args args) {
+    return method_GeneralizedHoughGuil_read(object.get(), args);
+}
+
+/**
  * GeneralizedHoughGuil.empty: its dispatcher.
  */
 js::Value jscv::GeneralizedHoughGuil::empty(js::Args args) {
     return method_GeneralizedHoughGuil_empty(object.get(), args);
-}
-
-/**
- * GeneralizedHoughGuil.save: its dispatcher.
- */
-js::Value jscv::GeneralizedHoughGuil::save(js::Args args) {
-    return method_GeneralizedHoughGuil_save(object.get(), args);
 }
 
 /**
@@ -16570,6 +19078,318 @@ void jscv::GeneralizedHoughGuil::dispose() {
 }
 
 /**
+ * new cv.FileStorage(...): its dispatcher fills the object.
+ */
+js::Value jscv::FileStorage::init(js::Args args) {
+    return construct_FileStorage_new(&object, args);
+}
+
+/**
+ * FileStorage.isOpened: its dispatcher.
+ */
+js::Value jscv::FileStorage::isOpened(js::Args args) {
+    return method_FileStorage_isOpened(object.get(), args);
+}
+
+/**
+ * FileStorage.release: its dispatcher.
+ */
+js::Value jscv::FileStorage::release(js::Args args) {
+    return method_FileStorage_release(object.get(), args);
+}
+
+/**
+ * FileStorage.releaseAndGetString: its dispatcher.
+ */
+js::Value jscv::FileStorage::releaseAndGetString(js::Args args) {
+    return method_FileStorage_releaseAndGetString(object.get(), args);
+}
+
+/**
+ * FileStorage.getFirstTopLevelNode: its dispatcher.
+ */
+js::Value jscv::FileStorage::getFirstTopLevelNode(js::Args args) {
+    js::Value result = method_FileStorage_getFirstTopLevelNode(object.get(), args);
+    keepSource<jscv::FileNode>(result, object);
+    return result;
+}
+
+/**
+ * FileStorage.root: its dispatcher.
+ */
+js::Value jscv::FileStorage::root(js::Args args) {
+    js::Value result = method_FileStorage_root(object.get(), args);
+    keepSource<jscv::FileNode>(result, object);
+    return result;
+}
+
+/**
+ * FileStorage.getNode: its dispatcher.
+ */
+js::Value jscv::FileStorage::getNode(js::Args args) {
+    js::Value result = method_FileStorage_getNode(object.get(), args);
+    keepSource<jscv::FileNode>(result, object);
+    return result;
+}
+
+/**
+ * FileStorage.write: its dispatcher.
+ */
+js::Value jscv::FileStorage::write(js::Args args) {
+    return method_FileStorage_write(object.get(), args);
+}
+
+/**
+ * FileStorage.writeComment: its dispatcher.
+ */
+js::Value jscv::FileStorage::writeComment(js::Args args) {
+    return method_FileStorage_writeComment(object.get(), args);
+}
+
+/**
+ * FileStorage.startWriteStruct: its dispatcher.
+ */
+js::Value jscv::FileStorage::startWriteStruct(js::Args args) {
+    return method_FileStorage_startWriteStruct(object.get(), args);
+}
+
+/**
+ * FileStorage.endWriteStruct: its dispatcher.
+ */
+js::Value jscv::FileStorage::endWriteStruct(js::Args args) {
+    return method_FileStorage_endWriteStruct(object.get(), args);
+}
+
+/**
+ * FileStorage.getFormat: its dispatcher.
+ */
+js::Value jscv::FileStorage::getFormat(js::Args args) {
+    return method_FileStorage_getFormat(object.get(), args);
+}
+
+/**
+ * The object let go.
+ */
+void jscv::FileStorage::dispose() {
+    object.release();
+}
+
+/**
+ * new cv.FileNode(...): its dispatcher fills the object.
+ */
+js::Value jscv::FileNode::init(js::Args args) {
+    return construct_FileNode_new(&object, args);
+}
+
+/**
+ * FileNode.getNode: its dispatcher.
+ */
+js::Value jscv::FileNode::getNode(js::Args args) {
+    js::Value result = method_FileNode_getNode(object.get(), args);
+    keepSource<jscv::FileNode>(result, source);
+    return result;
+}
+
+/**
+ * FileNode.at: its dispatcher.
+ */
+js::Value jscv::FileNode::at(js::Args args) {
+    js::Value result = method_FileNode_at(object.get(), args);
+    keepSource<jscv::FileNode>(result, source);
+    return result;
+}
+
+/**
+ * FileNode.keys: its dispatcher.
+ */
+js::Value jscv::FileNode::keys(js::Args args) {
+    return method_FileNode_keys(object.get(), args);
+}
+
+/**
+ * FileNode.type: its dispatcher.
+ */
+js::Value jscv::FileNode::type(js::Args args) {
+    return method_FileNode_type(object.get(), args);
+}
+
+/**
+ * FileNode.empty: its dispatcher.
+ */
+js::Value jscv::FileNode::empty(js::Args args) {
+    return method_FileNode_empty(object.get(), args);
+}
+
+/**
+ * FileNode.isNone: its dispatcher.
+ */
+js::Value jscv::FileNode::isNone(js::Args args) {
+    return method_FileNode_isNone(object.get(), args);
+}
+
+/**
+ * FileNode.isSeq: its dispatcher.
+ */
+js::Value jscv::FileNode::isSeq(js::Args args) {
+    return method_FileNode_isSeq(object.get(), args);
+}
+
+/**
+ * FileNode.isMap: its dispatcher.
+ */
+js::Value jscv::FileNode::isMap(js::Args args) {
+    return method_FileNode_isMap(object.get(), args);
+}
+
+/**
+ * FileNode.isInt: its dispatcher.
+ */
+js::Value jscv::FileNode::isInt(js::Args args) {
+    return method_FileNode_isInt(object.get(), args);
+}
+
+/**
+ * FileNode.isReal: its dispatcher.
+ */
+js::Value jscv::FileNode::isReal(js::Args args) {
+    return method_FileNode_isReal(object.get(), args);
+}
+
+/**
+ * FileNode.isString: its dispatcher.
+ */
+js::Value jscv::FileNode::isString(js::Args args) {
+    return method_FileNode_isString(object.get(), args);
+}
+
+/**
+ * FileNode.isNamed: its dispatcher.
+ */
+js::Value jscv::FileNode::isNamed(js::Args args) {
+    return method_FileNode_isNamed(object.get(), args);
+}
+
+/**
+ * FileNode.name: its dispatcher.
+ */
+js::Value jscv::FileNode::name(js::Args args) {
+    return method_FileNode_name(object.get(), args);
+}
+
+/**
+ * FileNode.size: its dispatcher.
+ */
+js::Value jscv::FileNode::size(js::Args args) {
+    return method_FileNode_size(object.get(), args);
+}
+
+/**
+ * FileNode.rawSize: its dispatcher.
+ */
+js::Value jscv::FileNode::rawSize(js::Args args) {
+    return method_FileNode_rawSize(object.get(), args);
+}
+
+/**
+ * FileNode.real: its dispatcher.
+ */
+js::Value jscv::FileNode::real(js::Args args) {
+    return method_FileNode_real(object.get(), args);
+}
+
+/**
+ * FileNode.string: its dispatcher.
+ */
+js::Value jscv::FileNode::string(js::Args args) {
+    return method_FileNode_string(object.get(), args);
+}
+
+/**
+ * FileNode.mat: its dispatcher.
+ */
+js::Value jscv::FileNode::mat(js::Args args) {
+    return method_FileNode_mat(object.get(), args);
+}
+
+/**
+ * The object let go.
+ */
+void jscv::FileNode::dispose() {
+    object.release();
+    source.release();
+}
+
+/**
+ * new cv.CascadeClassifier(...): its dispatcher fills the object.
+ */
+js::Value jscv::CascadeClassifier::init(js::Args args) {
+    return construct_CascadeClassifier_new(&object, args);
+}
+
+/**
+ * CascadeClassifier.empty: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::empty(js::Args args) {
+    return method_CascadeClassifier_empty(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.read: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::read(js::Args args) {
+    return method_CascadeClassifier_read(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.detectMultiScale: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::detectMultiScale(js::Args args) {
+    return method_CascadeClassifier_detectMultiScale(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.detectMultiScale2: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::detectMultiScale2(js::Args args) {
+    return method_CascadeClassifier_detectMultiScale2(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.detectMultiScale3: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::detectMultiScale3(js::Args args) {
+    return method_CascadeClassifier_detectMultiScale3(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.isOldFormatCascade: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::isOldFormatCascade(js::Args args) {
+    return method_CascadeClassifier_isOldFormatCascade(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.getOriginalWindowSize: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::getOriginalWindowSize(js::Args args) {
+    return method_CascadeClassifier_getOriginalWindowSize(object.get(), args);
+}
+
+/**
+ * CascadeClassifier.getFeatureType: its dispatcher.
+ */
+js::Value jscv::CascadeClassifier::getFeatureType(js::Args args) {
+    return method_CascadeClassifier_getFeatureType(object.get(), args);
+}
+
+/**
+ * The object let go.
+ */
+void jscv::CascadeClassifier::dispose() {
+    object.release();
+}
+
+/**
  * The functions, the classes, then the constants.
  */
 void registerOpenCvFunctions(js::ModuleBuilder &module) {
@@ -16584,7 +19404,7 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_convertScaleAbs, "convertScaleAbs");
     JS_FUNCTION_AS(module, fn_convertFp16, "convertFp16");
     JS_FUNCTION_AS(module, fn_LUT, "LUT");
-    JS_FUNCTION_AS(module, fn_sum, "sum");
+    JS_FUNCTION_AS(module, fn_sumElems, "sumElems");
     JS_FUNCTION_AS(module, fn_hasNonZero, "hasNonZero");
     JS_FUNCTION_AS(module, fn_countNonZero, "countNonZero");
     JS_FUNCTION_AS(module, fn_findNonZero, "findNonZero");
@@ -16650,6 +19470,7 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_eigenNonSymmetric, "eigenNonSymmetric");
     JS_FUNCTION_AS(module, fn_calcCovarMatrix, "calcCovarMatrix");
     JS_FUNCTION_AS(module, fn_PCACompute, "PCACompute");
+    JS_FUNCTION_AS(module, fn_PCACompute2, "PCACompute2");
     JS_FUNCTION_AS(module, fn_PCAProject, "PCAProject");
     JS_FUNCTION_AS(module, fn_PCABackProject, "PCABackProject");
     JS_FUNCTION_AS(module, fn_SVDecomp, "SVDecomp");
@@ -16689,6 +19510,7 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_preCornerDetect, "preCornerDetect");
     JS_FUNCTION_AS(module, fn_cornerSubPix, "cornerSubPix");
     JS_FUNCTION_AS(module, fn_goodFeaturesToTrack, "goodFeaturesToTrack");
+    JS_FUNCTION_AS(module, fn_goodFeaturesToTrackWithQuality, "goodFeaturesToTrackWithQuality");
     JS_FUNCTION_AS(module, fn_HoughLines, "HoughLines");
     JS_FUNCTION_AS(module, fn_HoughLinesP, "HoughLinesP");
     JS_FUNCTION_AS(module, fn_HoughLinesPointSet, "HoughLinesPointSet");
@@ -16709,7 +19531,9 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_logPolar, "logPolar");
     JS_FUNCTION_AS(module, fn_linearPolar, "linearPolar");
     JS_FUNCTION_AS(module, fn_warpPolar, "warpPolar");
+    JS_FUNCTION_AS(module, fn_integral3, "integral3");
     JS_FUNCTION_AS(module, fn_integral, "integral");
+    JS_FUNCTION_AS(module, fn_integral2, "integral2");
     JS_FUNCTION_AS(module, fn_accumulate, "accumulate");
     JS_FUNCTION_AS(module, fn_accumulateSquare, "accumulateSquare");
     JS_FUNCTION_AS(module, fn_accumulateProduct, "accumulateProduct");
@@ -16731,6 +19555,7 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_watershed, "watershed");
     JS_FUNCTION_AS(module, fn_pyrMeanShiftFiltering, "pyrMeanShiftFiltering");
     JS_FUNCTION_AS(module, fn_grabCut, "grabCut");
+    JS_FUNCTION_AS(module, fn_distanceTransformWithLabels, "distanceTransformWithLabels");
     JS_FUNCTION_AS(module, fn_distanceTransform, "distanceTransform");
     JS_FUNCTION_AS(module, fn_floodFill, "floodFill");
     JS_FUNCTION_AS(module, fn_blendLinear, "blendLinear");
@@ -16739,7 +19564,9 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_demosaicing, "demosaicing");
     JS_FUNCTION_AS(module, fn_moments, "moments");
     JS_FUNCTION_AS(module, fn_matchTemplate, "matchTemplate");
+    JS_FUNCTION_AS(module, fn_connectedComponentsWithAlgorithm, "connectedComponentsWithAlgorithm");
     JS_FUNCTION_AS(module, fn_connectedComponents, "connectedComponents");
+    JS_FUNCTION_AS(module, fn_connectedComponentsWithStatsWithAlgorithm, "connectedComponentsWithStatsWithAlgorithm");
     JS_FUNCTION_AS(module, fn_connectedComponentsWithStats, "connectedComponentsWithStats");
     JS_FUNCTION_AS(module, fn_findContours, "findContours");
     JS_FUNCTION_AS(module, fn_findContoursLinkRuns, "findContoursLinkRuns");
@@ -16783,11 +19610,15 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     JS_FUNCTION_AS(module, fn_putText, "putText");
     JS_FUNCTION_AS(module, fn_getTextSize, "getTextSize");
     JS_FUNCTION_AS(module, fn_getFontScaleFromHeight, "getFontScaleFromHeight");
+    JS_FUNCTION_AS(module, fn_groupRectangles, "groupRectangles");
 
     JS_ADD_CLASS(module, jscv::CLAHE);
     JS_ADD_CLASS(module, jscv::LineSegmentDetector);
     JS_ADD_CLASS(module, jscv::GeneralizedHoughBallard);
     JS_ADD_CLASS(module, jscv::GeneralizedHoughGuil);
+    JS_ADD_CLASS(module, jscv::FileStorage);
+    JS_ADD_CLASS(module, jscv::FileNode);
+    JS_ADD_CLASS(module, jscv::CascadeClassifier);
 
     module.constant("SORT_EVERY_ROW", (double)(cv::SORT_EVERY_ROW));
     module.constant("SORT_EVERY_COLUMN", (double)(cv::SORT_EVERY_COLUMN));
@@ -16859,6 +19690,34 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     module.constant("BORDER_REFLECT101", (double)(cv::BORDER_REFLECT101));
     module.constant("BORDER_DEFAULT", (double)(cv::BORDER_DEFAULT));
     module.constant("BORDER_ISOLATED", (double)(cv::BORDER_ISOLATED));
+    module.constant("FileStorage_READ", (double)(cv::FileStorage::READ));
+    module.constant("FileStorage_WRITE", (double)(cv::FileStorage::WRITE));
+    module.constant("FileStorage_APPEND", (double)(cv::FileStorage::APPEND));
+    module.constant("FileStorage_MEMORY", (double)(cv::FileStorage::MEMORY));
+    module.constant("FileStorage_FORMAT_MASK", (double)(cv::FileStorage::FORMAT_MASK));
+    module.constant("FileStorage_FORMAT_AUTO", (double)(cv::FileStorage::FORMAT_AUTO));
+    module.constant("FileStorage_FORMAT_XML", (double)(cv::FileStorage::FORMAT_XML));
+    module.constant("FileStorage_FORMAT_YAML", (double)(cv::FileStorage::FORMAT_YAML));
+    module.constant("FileStorage_FORMAT_JSON", (double)(cv::FileStorage::FORMAT_JSON));
+    module.constant("FileStorage_BASE64", (double)(cv::FileStorage::BASE64));
+    module.constant("FileStorage_WRITE_BASE64", (double)(cv::FileStorage::WRITE_BASE64));
+    module.constant("FileStorage_UNDEFINED", (double)(cv::FileStorage::UNDEFINED));
+    module.constant("FileStorage_VALUE_EXPECTED", (double)(cv::FileStorage::VALUE_EXPECTED));
+    module.constant("FileStorage_NAME_EXPECTED", (double)(cv::FileStorage::NAME_EXPECTED));
+    module.constant("FileStorage_INSIDE_MAP", (double)(cv::FileStorage::INSIDE_MAP));
+    module.constant("FileNode_NONE", (double)(cv::FileNode::NONE));
+    module.constant("FileNode_INT", (double)(cv::FileNode::INT));
+    module.constant("FileNode_REAL", (double)(cv::FileNode::REAL));
+    module.constant("FileNode_FLOAT", (double)(cv::FileNode::FLOAT));
+    module.constant("FileNode_STR", (double)(cv::FileNode::STR));
+    module.constant("FileNode_STRING", (double)(cv::FileNode::STRING));
+    module.constant("FileNode_SEQ", (double)(cv::FileNode::SEQ));
+    module.constant("FileNode_MAP", (double)(cv::FileNode::MAP));
+    module.constant("FileNode_TYPE_MASK", (double)(cv::FileNode::TYPE_MASK));
+    module.constant("FileNode_FLOW", (double)(cv::FileNode::FLOW));
+    module.constant("FileNode_UNIFORM", (double)(cv::FileNode::UNIFORM));
+    module.constant("FileNode_EMPTY", (double)(cv::FileNode::EMPTY));
+    module.constant("FileNode_NAMED", (double)(cv::FileNode::NAMED));
     module.constant("TermCriteria_COUNT", (double)(cv::TermCriteria::COUNT));
     module.constant("TermCriteria_MAX_ITER", (double)(cv::TermCriteria::MAX_ITER));
     module.constant("TermCriteria_EPS", (double)(cv::TermCriteria::EPS));
@@ -17303,4 +20162,25 @@ void registerOpenCvFunctions(js::ModuleBuilder &module) {
     module.constant("COLORMAP_TWILIGHT_SHIFTED", (double)(cv::COLORMAP_TWILIGHT_SHIFTED));
     module.constant("COLORMAP_TURBO", (double)(cv::COLORMAP_TURBO));
     module.constant("COLORMAP_DEEPGREEN", (double)(cv::COLORMAP_DEEPGREEN));
+    module.constant("CASCADE_DO_CANNY_PRUNING", (double)(cv::CASCADE_DO_CANNY_PRUNING));
+    module.constant("CASCADE_SCALE_IMAGE", (double)(cv::CASCADE_SCALE_IMAGE));
+    module.constant("CASCADE_FIND_BIGGEST_OBJECT", (double)(cv::CASCADE_FIND_BIGGEST_OBJECT));
+    module.constant("CASCADE_DO_ROUGH_SEARCH", (double)(cv::CASCADE_DO_ROUGH_SEARCH));
+    module.constant("HOGDescriptor_L2Hys", (double)(cv::HOGDescriptor::L2Hys));
+    module.constant("HOGDescriptor_DEFAULT_NLEVELS", (double)(cv::HOGDescriptor::DEFAULT_NLEVELS));
+    module.constant("HOGDescriptor_DESCR_FORMAT_COL_BY_COL", (double)(cv::HOGDescriptor::DESCR_FORMAT_COL_BY_COL));
+    module.constant("HOGDescriptor_DESCR_FORMAT_ROW_BY_ROW", (double)(cv::HOGDescriptor::DESCR_FORMAT_ROW_BY_ROW));
+    module.constant("QRCodeEncoder_MODE_AUTO", (double)(cv::QRCodeEncoder::MODE_AUTO));
+    module.constant("QRCodeEncoder_MODE_NUMERIC", (double)(cv::QRCodeEncoder::MODE_NUMERIC));
+    module.constant("QRCodeEncoder_MODE_ALPHANUMERIC", (double)(cv::QRCodeEncoder::MODE_ALPHANUMERIC));
+    module.constant("QRCodeEncoder_MODE_BYTE", (double)(cv::QRCodeEncoder::MODE_BYTE));
+    module.constant("QRCodeEncoder_MODE_ECI", (double)(cv::QRCodeEncoder::MODE_ECI));
+    module.constant("QRCodeEncoder_MODE_KANJI", (double)(cv::QRCodeEncoder::MODE_KANJI));
+    module.constant("QRCodeEncoder_MODE_STRUCTURED_APPEND", (double)(cv::QRCodeEncoder::MODE_STRUCTURED_APPEND));
+    module.constant("QRCodeEncoder_CORRECT_LEVEL_L", (double)(cv::QRCodeEncoder::CORRECT_LEVEL_L));
+    module.constant("QRCodeEncoder_CORRECT_LEVEL_M", (double)(cv::QRCodeEncoder::CORRECT_LEVEL_M));
+    module.constant("QRCodeEncoder_CORRECT_LEVEL_Q", (double)(cv::QRCodeEncoder::CORRECT_LEVEL_Q));
+    module.constant("QRCodeEncoder_CORRECT_LEVEL_H", (double)(cv::QRCodeEncoder::CORRECT_LEVEL_H));
+    module.constant("QRCodeEncoder_ECI_SHIFT_JIS", (double)(cv::QRCodeEncoder::ECI_SHIFT_JIS));
+    module.constant("QRCodeEncoder_ECI_UTF8", (double)(cv::QRCodeEncoder::ECI_UTF8));
 }

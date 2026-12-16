@@ -60,7 +60,20 @@ const TYPES = {
     "vector_double": { cpp: "std::vector<double>", input: "number[]", result: "number[]" },
     "vector_Point": { cpp: "std::vector<cv::Point>", input: "Point[]", result: "Point[]" },
     "vector_Point2f": { cpp: "std::vector<cv::Point2f>", input: "Point[]", result: "Point[]" },
+    "vector_Rect": { cpp: "std::vector<cv::Rect>", input: "Rect[]", result: "Rect[]" },
+    "vector_String": { cpp: "std::vector<std::string>", input: "string[]", result: "string[]" },
 };
+
+// The wrapped classes (bindings.json "classes") are added to TYPES by
+// wrappedClasses(): "<Class>" (an object OpenCV takes or gives by value, as
+// FileNode) and "Ptr_<Class>" (by its Ptr, as createCLAHE's result), both
+// with 'wrapper' (the generated JS class) and 'object' (the OpenCV class).
+//
+// A view (bindings.json "views": view class -> source class) is an object
+// that points into another without owning it, as a FileNode into its
+// FileStorage: its JS object holds the Ptr of its source (as an NDArray
+// holds its block), set by the methods that give it (those of the source,
+// and those of another view of the same source).
 
 // The types OpenCV returns through a pointer argument marked as an output
 // (minMaxLoc's double*, floodFill's Rect*): the variable is the pointed type.
@@ -148,23 +161,43 @@ function argumentOf([type, name, defaultValue, modifiers], enums, why) {
         return null;
     }
 
+    // an object of a wrapped class: read only, always given
+    const isWrapped = converted.wrapper !== undefined;
+    if (isWrapped && (isOutput || defaultValue !== "")) {
+        why.push(`argument ${name}: ${type} written or optional`);
+        return null;
+    }
+
     const isArrayOutput = modifiers.includes("/O") && converted.array === true;
-    return { name, type: converted, enumType, pointer, isOutput, isInput, isArrayOutput, defaultValue, cppName: `arg_${name}` };
+    const isPath = modifiers.includes("/PATH");
+    return { name, type: converted, enumType, pointer, isOutput, isInput, isArrayOutput, isWrapped, isPath, defaultValue, cppName: `arg_${name}` };
 }
 
 /**
- * A variant of a function, or of a method of the wrapped class 'owner'
- * (null for a function), ready to write: { name ("GaussianBlur",
- * "CLAHE.apply"), id (its C++ identifier), owner, method, isStatic,
- * returnType, arguments (in the C++ order), visible (in cv2's order:
- * { argument, index }), least, results }; null when a type is not converted
- * (the reason in 'why').
+ * A variant of a function, of a method of the wrapped class 'owner' (null
+ * for a function), or of its constructor, ready to write: { name
+ * ("GaussianBlur", "CLAHE.apply", "FileStorage" for a constructor), id (its
+ * C++ identifier), owner, method, isStatic, isConstructor, cppMethod (its
+ * C++ name), returnType, arguments (in the C++ order), visible (in cv2's
+ * order: { argument, index }), least, results, guard, sourceHolder (what
+ * holds the source of the view it gives: "object", "source", or null when
+ * it gives no view) }; null when a type is not converted, an argument is a
+ * file name without a guard, or it gives a view without its source (the
+ * reason in 'why'). 'policy': { fileArguments, guards, views } of
+ * bindings.json.
  */
-function variantOf([fullName, returnType, modifiers, cppArguments], enums, why, owner = null) {
-    const method = fullName.split(".").pop();
-    const name = owner !== null ? `${owner}.${method}` : fullName.slice("cv.".length);
+function variantOf([fullName, returnType, modifiers, cppArguments], enums, why, owner, policy) {
+    // its names: C++, and cv2's (an alias "=name" when OpenCV gives one)
+    const cppMethod = fullName.split(".").pop();
+    const alias = modifiers.find(modifier => modifier.startsWith("="));
+    const method = alias !== undefined ? alias.slice(1) : cppMethod;
+    const isConstructor = owner !== null && cppMethod === owner;
+    const name = isConstructor ? owner : (owner !== null ? `${owner}.${method}` : method);
     const isStatic = modifiers.includes("/S");
-    const returned = returnType === "void" ? null : (enums.has(returnType) ? TYPES.int : TYPES[returnType]);
+
+    // its own value (a constructor fills its object instead)
+    const returnedType = enums.has(returnType) ? TYPES.int : TYPES[returnType];
+    const returned = returnType === "void" || isConstructor ? null : returnedType;
     if (returned === undefined) {
         why.push(`result: ${returnType}`);
         return null;
@@ -176,6 +209,26 @@ function variantOf([fullName, returnType, modifiers, cppArguments], enums, why, 
         return null;
     }
 
+    // a file name (OpenCV's mark CV_WRAP_FILE_PATH, or listed): OpenCV
+    // would open the file itself, outside the permissions of sys/fs; only a
+    // variant with a guard (FileStorage in memory) keeps it
+    const isListed = argument => policy.fileArguments.includes(`${name}.${argument.name}`);
+    const fileArgument = parsed.find(argument => argument.isPath || isListed(argument));
+    const guard = fileArgument !== undefined ? policy.guards[name] : undefined;
+    if (fileArgument !== undefined && guard === undefined) {
+        why.push(`argument ${fileArgument.name}: a file name (files go through sys/fs)`);
+        return null;
+    }
+
+    // a view it gives keeps its source alive: only its source, or another
+    // view of the same source, has it (not a static method: no object)
+    const objectClass = isStatic ? null : owner;
+    const sourceHolder = sourceHolderOf(returned, objectClass, policy.views);
+    if (sourceHolder === undefined) {
+        why.push(`result: a ${returned.input}, without the ${policy.views[returned.input]} it points into`);
+        return null;
+    }
+
     // cv2's order: inputs without a default, arrays written, inputs with one
     const required = parsed.filter(argument => argument.isInput && argument.defaultValue === "");
     const arrays = parsed.filter(argument => argument.isArrayOutput);
@@ -184,8 +237,32 @@ function variantOf([fullName, returnType, modifiers, cppArguments], enums, why, 
 
     // its results: its own value, then what it writes
     const results = parsed.filter(argument => argument.isOutput);
-    const id = name.replace(".", "_");
-    return { name, id, owner, method, isStatic, returnType, returned, arguments: parsed, visible, least: required.length, results };
+    const id = isConstructor ? `${owner}_new` : name.replace(".", "_");
+    return {
+        name, id, owner, method, isStatic, isConstructor, cppMethod, returnType, returned,
+        arguments: parsed, visible, least: required.length, results, guard, sourceHolder,
+    };
+}
+
+/**
+ * What holds the source of the view 'returned' gives, in the JS object of
+ * the class 'owner' (null for a function or a static method): "object"
+ * (its own object is the source), "source" (it is a view of the same
+ * source); null when 'returned' is not a view; undefined when 'owner' has
+ * not its source.
+ */
+function sourceHolderOf(returned, owner, views) {
+    const isWrapped = returned !== null && returned.wrapper !== undefined;
+    const source = isWrapped ? views[returned.input] : undefined;
+    if (source === undefined) {
+        return null;
+    }
+
+    if (owner === source) {
+        return "object";
+    }
+
+    return owner !== null && views[owner] === source ? "source" : undefined;
 }
 
 /**
@@ -213,6 +290,19 @@ function signatureOf(variant) {
  */
 function readingOf(entry, variant) {
     const { argument, index } = entry;
+
+    // an object of a wrapped class: its JS object
+    if (argument.isWrapped) {
+        const className = argument.type.input;
+        return [
+            `    ${argument.type.wrapper} *${argument.cppName} = nullptr;`,
+            `    if (!call->wrapper(${index}, "${argument.name}", "a ${className}", &${argument.cppName})) {`,
+            "        return false;",
+            "    }",
+            "",
+        ];
+    }
+
     const isOptional = index >= variant.least;
     const variable = argument.enumType !== null ? "int" : argument.type.cpp;
     const initial = argument.defaultValue !== "" ? ` = ${argument.defaultValue}` : "";
@@ -237,6 +327,11 @@ function readingOf(entry, variant) {
  * pointer, cast for an enum.
  */
 function passingOf(argument) {
+    // a wrapped object: OpenCV's object itself, or its Ptr
+    if (argument.isWrapped) {
+        return argument.type.byValue ? `*${argument.cppName}->object` : `${argument.cppName}->object`;
+    }
+
     if (argument.pointer) {
         return `&${argument.cppName}`;
     }
@@ -268,10 +363,46 @@ function resultOf(argument, variant) {
  */
 function calleeOf(variant) {
     if (variant.owner === null) {
-        return `cv::${variant.name}`;
+        return `cv::${variant.cppMethod}`;
     }
 
-    return variant.isStatic ? `cv::${variant.owner}::${variant.method}` : `self->${variant.method}`;
+    return variant.isStatic ? `cv::${variant.owner}::${variant.cppMethod}` : `self->${variant.cppMethod}`;
+}
+
+/**
+ * The JS value of the own value of a variant: through the JS class of its
+ * type when it is a wrapped class (an object given by value is held by a
+ * new Ptr).
+ */
+function ownValueOf(variant) {
+    const type = variant.returned;
+    if (type.wrapper === undefined) {
+        return "call->value(retval)";
+    }
+
+    const held = type.byValue ? `cv::makePtr<${type.object}>(retval)` : "retval";
+    return `wrapObject<${type.wrapper}>(call, ${held})`;
+}
+
+/**
+ * The C++ of the guard of a variant (bindings.json "guards"): a function of
+ * opencv_convert.h given the call and the arguments it names; false (an
+ * error already raised) stops the call.
+ */
+function guardOf(variant) {
+    const named = variant.guard.arguments.map(name => {
+        const argument = variant.arguments.find(item => item.name === name);
+        return argument.cppName;
+    });
+
+    return [
+        "    // its guard (bindings.json)",
+        `    if (!${variant.guard.function}(call, ${named.join(", ")})) {`,
+        "        *result = js::Value();",
+        "        return true;",
+        "    }",
+        "",
+    ];
 }
 
 /**
@@ -281,7 +412,7 @@ function calleeOf(variant) {
  */
 function variantFunction(variant, number) {
     const most = variant.visible.length;
-    const receiver = variant.owner !== null ? `cv::${variant.owner} *self, ` : "";
+    const receiver = receiverOf(variant);
     const lines = [
         `// ${signatureOf(variant)}`,
         `bool ${variant.id}_${number}(cvjs::Call *call, ${receiver}js::Value *result) {`,
@@ -303,7 +434,13 @@ function variantFunction(variant, number) {
         lines.push(`    ${argument.type.cpp} ${argument.cppName}{};`);
     }
 
-    // the call
+    // its guard
+    if (variant.guard !== undefined) {
+        lines.push(...guardOf(variant));
+    }
+
+    // the call: a constructor makes the object, a function or a method may
+    // give a value
     const passed = variant.arguments.map(passingOf).join(", ");
     const hasValue = variant.returned !== null;
     if (hasValue) {
@@ -311,7 +448,13 @@ function variantFunction(variant, number) {
     }
 
     const callee = calleeOf(variant);
-    const call = hasValue ? `retval = (${variant.returned.cpp})${callee}(${passed});` : `${callee}(${passed});`;
+    let call = `${callee}(${passed});`;
+    if (variant.isConstructor) {
+        call = `*constructed = cv::makePtr<cv::${variant.owner}>(${passed});`;
+    } else if (hasValue) {
+        call = `retval = (${variant.returned.cpp})${callee}(${passed});`;
+    }
+
     lines.push(
         "    // the call",
         "    bool ran = call->run([&]() {",
@@ -325,16 +468,26 @@ function variantFunction(variant, number) {
     );
 
     // its results
-    const ownValue = hasValue && variant.returned.wrapper !== undefined
-        ? `wrapObject<${variant.returned.wrapper}>(call, retval)`
-        : "call->value(retval)";
-    const results = [...(hasValue ? [ownValue] : []), ...variant.results.map(argument => resultOf(argument, variant))];
+    const results = [...(hasValue ? [ownValueOf(variant)] : []), ...variant.results.map(argument => resultOf(argument, variant))];
     lines.push("    // its results", `    *result = call->results({ ${results.join(", ")} });`, "    return true;", "}", "");
     return lines;
 }
 
 /**
- * The C++ function of a function of cv: its variants tried in their order.
+ * What a variant function receives besides the call: the object of a
+ * method, the Ptr a constructor fills, nothing for a function.
+ */
+function receiverOf(variant) {
+    if (variant.isConstructor) {
+        return `cv::Ptr<cv::${variant.owner}> *constructed, `;
+    }
+
+    return variant.owner !== null && !variant.isStatic ? `cv::${variant.owner} *self, ` : "";
+}
+
+/**
+ * The C++ function of a function of cv, of a method, or of a constructor:
+ * its variants tried in their order.
  */
 function dispatcherOf(name, variants) {
     const signatures = variants.map(variant => `  ${signatureOf(variant)}`).join("\\n");
@@ -342,9 +495,14 @@ function dispatcherOf(name, variants) {
     const id = variants[0].id;
     const lines = [`// cv.${name}: its variants in their order.`];
 
-    // a function, or a method of the object 'self' (null once disposed)
-    if (owner === null) {
+    // a function, a constructor filling 'constructed', or a method of the
+    // object 'self' (null once disposed)
+    const isConstructor = variants[0].isConstructor;
+    const isStatic = variants[0].isStatic;
+    if (owner === null || isStatic) {
         lines.push(`js::Value fn_${id}(js::Args args) {`, `    cvjs::Call call(args, "${name}");`);
+    } else if (isConstructor) {
+        lines.push(`js::Value construct_${id}(cv::Ptr<cv::${owner}> *constructed, js::Args args) {`, `    cvjs::Call call(args, "${name}");`);
     } else {
         lines.push(
             `js::Value method_${id}(cv::${owner} *self, js::Args args) {`,
@@ -357,7 +515,13 @@ function dispatcherOf(name, variants) {
     }
 
     lines.push("    js::Value result;");
-    const self = owner !== null ? "self, " : "";
+    let self = "";
+    if (isConstructor) {
+        self = "constructed, ";
+    } else if (owner !== null && !isStatic) {
+        self = "self, ";
+    }
+
 
     variants.forEach((variant, number) => {
         lines.push(`    if (${id}_${number}(&call, ${self}&result)) {`, "        return result;", "    }", "");
@@ -369,24 +533,40 @@ function dispatcherOf(name, variants) {
 
 /**
  * The C++ declaration of the JS class of the wrapped class 'wrapped' ({ name,
- * methods: Map(method -> variants) }): its object of OpenCV, its methods
- * (defined after the dispatchers), dispose().
+ * methods: Map(method -> variants), constructors: variants, source }): its
+ * object of OpenCV, the Ptr of its source (a view), init() for its
+ * constructors, its methods (defined after the dispatchers), dispose().
  */
 function classDeclaration(wrapped) {
+    const hasConstructors = wrapped.constructors.length > 0;
+    const madeBy = hasConstructors ? "made by new (its constructors) or by OpenCV" : "made by a function of cv (new gives an empty one)";
     const lines = [
-        `// cv.${wrapped.name} (JS class ${wrapped.name}): an object of OpenCV, held by its Ptr; made by`,
-        "// a function of cv (new gives an empty one).",
+        `// cv.${wrapped.name} (JS class ${wrapped.name}): an object of OpenCV, held by its Ptr;`,
+        `// ${madeBy}.`,
         `class ${wrapped.name} {`,
         `    JS_CLASS(${wrapped.name});`,
         "",
         "public:",
         `    cv::Ptr<cv::${wrapped.name}> object;  // empty once disposed`,
-        "",
     ];
 
-    for (const method of wrapped.methods.keys()) {
+    if (wrapped.source !== null) {
+        lines.push(`    cv::Ptr<cv::${wrapped.source}> source;  // the ${wrapped.source} it points into, kept alive`);
+    }
+
+    lines.push("");
+
+    if (hasConstructors) {
+        lines.push("    /**", `     * new cv.${wrapped.name}(...): its constructors, see the typings.`, "     */");
+        lines.push("    js::Value init(js::Args args);", "");
+    }
+
+    for (const [method, variants] of wrapped.methods) {
+        const isStatic = variants[0].isStatic;
+        const marker = isStatic ? "JS_STATIC" : "JS_EXPORT";
+        const keyword = isStatic ? "static " : "";
         lines.push("    /**", `     * ${wrapped.name}.${method}(...): see the typings.`, "     */");
-        lines.push(`    JS_EXPORT(${method}) js::Value ${method}(js::Args args);`, "");
+        lines.push(`    ${marker}(${method}) ${keyword}js::Value ${method}(js::Args args);`, "");
     }
 
     lines.push("    /**", "     * dispose(): lets go of the object of OpenCV now.", "     */");
@@ -396,19 +576,44 @@ function classDeclaration(wrapped) {
 
 /**
  * The C++ definitions of the methods of the JS class of 'wrapped': each calls
- * its dispatcher with the object.
+ * its dispatcher with the object; a method giving a view gives it its
+ * source.
  */
 function classDefinitions(wrapped) {
     const lines = [];
 
-    for (const method of wrapped.methods.keys()) {
-        lines.push("/**", ` * ${wrapped.name}.${method}: its dispatcher.`, " */");
-        lines.push(`js::Value jscv::${wrapped.name}::${method}(js::Args args) {`);
-        lines.push(`    return method_${wrapped.name}_${method}(object.get(), args);`, "}", "");
+    if (wrapped.constructors.length > 0) {
+        lines.push("/**", ` * new cv.${wrapped.name}(...): its dispatcher fills the object.`, " */");
+        lines.push(`js::Value jscv::${wrapped.name}::init(js::Args args) {`);
+        lines.push(`    return construct_${wrapped.name}_new(&object, args);`, "}", "");
     }
 
+    for (const [method, variants] of wrapped.methods) {
+        const dispatcher = variants[0].isStatic
+            ? `fn_${wrapped.name}_${method}(args)`
+            : `method_${wrapped.name}_${method}(object.get(), args)`;
+        lines.push("/**", ` * ${wrapped.name}.${method}: its dispatcher.`, " */");
+        lines.push(`js::Value jscv::${wrapped.name}::${method}(js::Args args) {`);
+
+        // a view given: its source kept (the variant giving it, if any)
+        const givingView = variants.find(variant => variant.sourceHolder !== null);
+        if (givingView === undefined) {
+            lines.push(`    return ${dispatcher};`, "}", "");
+            continue;
+        }
+
+        lines.push(
+            `    js::Value result = ${dispatcher};`,
+            `    keepSource<${givingView.returned.wrapper}>(result, ${givingView.sourceHolder});`,
+            "    return result;",
+            "}",
+            "",
+        );
+    }
+
+    const releases = wrapped.source !== null ? ["    object.release();", "    source.release();"] : ["    object.release();"];
     lines.push("/**", " * The object let go.", " */");
-    lines.push(`void jscv::${wrapped.name}::dispose() {`, "    object.release();", "}", "");
+    lines.push(`void jscv::${wrapped.name}::dispose() {`, ...releases, "}", "");
     return lines;
 }
 
@@ -464,6 +669,18 @@ function cppText(functions, classes, constants) {
         "    return created.value.dup();",
         "}",
         "",
+        "/**",
+        " * The view 'result' (a JS object of class View, when the call gave one)",
+        " * keeps alive 'source', the object of OpenCV it points into.",
+        " */",
+        "template<class View, class Source>",
+        "void keepSource(const js::Value &result, const cv::Ptr<Source> &source) {",
+        "    View *view = js::objectOf<View>(result.get());",
+        "    if (view != nullptr) {",
+        "        view->source = source;",
+        "    }",
+        "}",
+        "",
     );
 
     for (const [name, variants] of functions) {
@@ -472,7 +689,8 @@ function cppText(functions, classes, constants) {
     }
 
     for (const wrapped of classes) {
-        for (const variants of wrapped.methods.values()) {
+        const groups = [...(wrapped.constructors.length > 0 ? [wrapped.constructors] : []), ...wrapped.methods.values()];
+        for (const variants of groups) {
             variants.forEach((variant, number) => lines.push(...variantFunction(variant, number)));
             lines.push(...dispatcherOf(variants[0].name, variants));
         }
@@ -555,7 +773,8 @@ function declarationsText(name, variants, brief, indent, keyword) {
     for (const variant of variants) {
         const comment = brief.split("\n").join(`\n${indent} * `) || name;
         lines.push(`${indent}/**`, `${indent} * ${comment}`, `${indent} *`, `${indent} * cv2: ${signatureOf(variant)}`, `${indent} */`);
-        lines.push(`${indent}${keyword}${name}(${parametersOf(variant).join(", ")}): ${resultTypeOf(variant)};`, "");
+        const resultType = variant.isConstructor ? "" : `: ${resultTypeOf(variant)}`;
+        lines.push(`${indent}${keyword}${name}(${parametersOf(variant).join(", ")})${resultType};`, "");
     }
 
     return lines;
@@ -611,10 +830,17 @@ function typingsText(functions, classes, constants, documentation) {
     // the classes of the objects of OpenCV
     for (const wrapped of classes) {
         lines.push("    /**", `     * ${briefOf(documentation.get(wrapped.name)) || wrapped.name}`, "     */");
-        lines.push(`    class ${wrapped.name} {`, "        private constructor();", "");
+        lines.push(`    class ${wrapped.name} {`);
+
+        if (wrapped.constructors.length > 0) {
+            lines.push(...declarationsText("constructor", wrapped.constructors, briefOf(documentation.get(`${wrapped.name}.new`)), "        ", ""));
+        } else {
+            lines.push("        private constructor();", "");
+        }
 
         for (const [method, variants] of wrapped.methods) {
-            lines.push(...declarationsText(method, variants, briefOf(documentation.get(`${wrapped.name}.${method}`)), "        ", ""));
+            const keyword = variants[0].isStatic ? "static " : "";
+            lines.push(...declarationsText(method, variants, briefOf(documentation.get(`${wrapped.name}.${method}`)), "        ", keyword));
         }
 
         lines.push("        /**", "         * Lets go of the object of OpenCV now (else when it is collected).", "         */");
@@ -626,12 +852,15 @@ function typingsText(functions, classes, constants, documentation) {
 }
 
 /**
- * The wrapped classes of 'names' ({ name, methods: Map(method -> variants) }):
- * the methods of each and of its bases, their variants that convert (the
- * others in 'leftOut'). Their types Ptr_<name> become results of the
- * functions (TYPES). 'all': every declaration.
+ * The wrapped classes of 'names' ({ name, methods: Map(method -> variants),
+ * constructors: variants, source: the class it is a view of, or null }):
+ * the constructors of each, the methods of each and of its bases, their
+ * variants that convert (the others in 'leftOut'), without the methods
+ * "<name>.<method>" of 'policy.skipFunctions'. Their types "<name>" and
+ * "Ptr_<name>" become arguments and results (TYPES). 'all': every
+ * declaration; 'policy': see variantOf, and skipFunctions.
  */
-function wrappedClasses(names, all, enums, documentation, leftOut) {
+function wrappedClasses(names, all, enums, documentation, leftOut, policy) {
     // what a class is: its declaration, its base
     const baseOf = new Map();
 
@@ -643,44 +872,60 @@ function wrappedClasses(names, all, enums, documentation, leftOut) {
         }
     }
 
+    // their types, before any variant reads them: an object by value, by Ptr
+    for (const name of names) {
+        const wrapper = `jscv::${name}`;
+        const object = `cv::${name}`;
+        TYPES[name] = { cpp: object, input: name, result: name, wrapper, object, byValue: true };
+        TYPES[`Ptr_${name}`] = { cpp: `cv::Ptr<${object}>`, input: name, result: name, wrapper, object, byValue: false };
+    }
+
     const classes = [];
 
     for (const name of names) {
-        // the result of its functions
-        TYPES[`Ptr_${name}`] = { cpp: `cv::Ptr<cv::${name}>`, input: null, result: name, wrapper: `jscv::${name}` };
-
         // the class and its bases, nearest first
         const chain = [];
         for (let current = name; current !== null && current !== undefined; current = baseOf.get(current)) {
             chain.push(current);
         }
 
-        // their methods (not the constructors), each variant that converts
+        // its constructors (not its bases'), and the methods of the chain:
+        // each variant that converts
+        const constructors = [];
         const methods = new Map();
 
         for (const declaration of all) {
             const parts = declaration[0].split(".");
-            const isMethod = parts.length === 3 && parts[0] === "cv" && chain.includes(parts[1]) && parts[2] !== parts[1];
-            if (!isMethod) {
+            const isOfChain = parts.length === 3 && parts[0] === "cv" && chain.includes(parts[1]);
+            const isConstructor = isOfChain && parts[2] === parts[1];
+            const isOwnConstructor = isConstructor && parts[1] === name;
+            const isSkipped = policy.skipFunctions.includes(`${name}.${parts[2]}`);
+            if (!isOfChain || (isConstructor && !isOwnConstructor) || isSkipped) {
                 continue;
             }
 
             const why = [];
-            const variant = variantOf(declaration, enums, why, name);
+            const variant = variantOf(declaration, enums, why, name, policy);
             if (variant === null) {
                 leftOut.push(`${name}.${parts[2]}: ${why.join(", ")}`);
                 continue;
             }
 
-            if (!methods.has(parts[2])) {
-                methods.set(parts[2], []);
-                documentation.set(`${name}.${parts[2]}`, declaration[5]);
+            if (variant.isConstructor) {
+                constructors.push(variant);
+                documentation.set(`${name}.new`, declaration[5]);
+                continue;
             }
 
-            methods.get(parts[2]).push(variant);
+            if (!methods.has(variant.method)) {
+                methods.set(variant.method, []);
+                documentation.set(variant.name, declaration[5]);
+            }
+
+            methods.get(variant.method).push(variant);
         }
 
-        classes.push({ name, methods });
+        classes.push({ name, methods, constructors, source: policy.views[name] ?? null });
     }
 
     return classes;
@@ -711,7 +956,13 @@ export function main(args) {
     const documentation = new Map();
     const leftOut = [];
     const allDeclarations = parsed.headers.flatMap(header => header.decls);
-    const classes = wrappedClasses(bindings.classes, allDeclarations, enums, documentation, leftOut);
+    const policy = {
+        fileArguments: bindings.fileArguments,
+        guards: bindings.guards,
+        views: bindings.views,
+        skipFunctions: bindings.skipFunctions,
+    };
+    const classes = wrappedClasses(bindings.classes, allDeclarations, enums, documentation, leftOut, policy);
 
     // the functions of cv (not of a class nor a namespace inside it), their
     // variants that convert
@@ -725,19 +976,20 @@ export function main(args) {
             continue;
         }
 
+        // its variant, under cv2's name (an alias of OpenCV, as integral2)
         const why = [];
-        const variant = variantOf(declaration, enums, why);
+        const variant = variantOf(declaration, enums, why, null, policy);
         if (variant === null) {
             leftOut.push(`${name}: ${why.join(", ")}`);
             continue;
         }
 
-        if (!functions.has(name)) {
-            functions.set(name, []);
-            documentation.set(name, declaration[5]);
+        if (!functions.has(variant.name)) {
+            functions.set(variant.name, []);
+            documentation.set(variant.name, declaration[5]);
         }
 
-        functions.get(name).push(variant);
+        functions.get(variant.name).push(variant);
     }
 
     // written
@@ -751,5 +1003,24 @@ export function main(args) {
     const classNames = classes.map(wrapped => `${wrapped.name} (${wrapped.methods.size} methods)`).join(", ");
     console.log(`${functions.size} functions (${variantCount} variants), classes ${classNames}, ${constants.length} constants`);
     console.log(`left out (${leftOut.length}): ${leftOut.join("; ")}`);
+
+    // the strings kept: a file name among them, not marked by OpenCV, goes
+    // into bindings.json "fileArguments"
+    const allVariants = [
+        ...[...functions.values()].flat(),
+        ...classes.flatMap(wrapped => [...wrapped.constructors, ...[...wrapped.methods.values()].flat()]),
+    ];
+    const strings = new Set();
+
+    for (const variant of allVariants) {
+        for (const argument of variant.arguments) {
+            const isString = argument.type.cpp === "std::string" && argument.isInput;
+            if (isString && variant.guard === undefined) {
+                strings.add(`${variant.name}.${argument.name}`);
+            }
+        }
+    }
+
+    console.log(`string arguments kept, to check (${strings.size}): ${[...strings].join(", ")}`);
     return 0;
 }

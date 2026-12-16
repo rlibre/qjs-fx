@@ -8,6 +8,7 @@
 // The conversions between JS and OpenCV (see opencv_convert.h).
 #include "opencv_convert.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -100,6 +101,61 @@ bool numbersOf(JSContext *ctx, JSValueConst value, const char *const *names, int
     }
 
     return true;
+}
+
+/**
+ * The number 'number' as an int into *out. False when it is not whole
+ * (a fraction, NaN) or out of an int's range (an infinity): a cast would
+ * be undefined there.
+ */
+bool intOf(double number, int *out) {
+    bool isWhole = number == floor(number);
+    bool fits = number >= (double)INT_MIN && number <= (double)INT_MAX;
+    if (!isWhole || !fits) {
+        return false;
+    }
+
+    *out = (int)number;
+    return true;
+}
+
+/**
+ * The numbers 'numbers' (count of them) as ints into 'out'. False when one
+ * is not (see intOf).
+ */
+bool intsOf(const double *numbers, int count, int *out) {
+    for (int i = 0; i < count; i++) {
+        if (!intOf(numbers[i], &out[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The JS string 'value', whole, into *out. False when it is not a string,
+ * or holds the character \0: OpenCV's functions of strings would cut it
+ * there (they read it as a C string).
+ */
+bool textOf(JSContext *ctx, JSValueConst value, std::string *out) {
+    if (!JS_IsString(value)) {
+        return false;
+    }
+
+    size_t length = 0;
+    const char *text = JS_ToCStringLen(ctx, &length, value);
+    if (text == nullptr) {
+        return false;
+    }
+
+    bool hasNul = memchr(text, '\0', length) != nullptr;
+    if (!hasNul) {
+        out->assign(text, length);
+    }
+
+    JS_FreeCString(ctx, text);
+    return !hasNul;
 }
 
 /**
@@ -480,7 +536,7 @@ bool Call::input(int index, const char *name, std::vector<cv::Mat> *out) {
 }
 
 /**
- * A number, whole.
+ * A number, whole, of an int's range.
  */
 bool Call::input(int index, const char *name, int *out) {
     JSValueConst value = argument(index);
@@ -490,13 +546,8 @@ bool Call::input(int index, const char *name, int *out) {
         JS_ToFloat64(_ctx, &number, value);
     }
 
-    bool isInteger = isNumber && number == floor(number) && fabs(number) <= 2147483647.0;
-    if (!isInteger) {
-        return refuse(index, name, "an integer");
-    }
-
-    *out = (int)number;
-    return true;
+    bool isInteger = isNumber && intOf(number, out);
+    return isInteger || refuse(index, name, "an integer");
 }
 
 /**
@@ -554,30 +605,24 @@ bool Call::input(int index, const char *name, size_t *out) {
 }
 
 /**
- * A string.
+ * A string, without \0 (see textOf).
  */
 bool Call::input(int index, const char *name, std::string *out) {
-    JSValueConst value = argument(index);
-    const char *text = JS_IsString(value) ? JS_ToCString(_ctx, value) : nullptr;
-    if (text == nullptr) {
-        return refuse(index, name, "a string");
-    }
-
-    *out = text;
-    JS_FreeCString(_ctx, text);
-    return true;
+    return textOf(_ctx, argument(index), out) || refuse(index, name, "a string without \\0");
 }
 
 /**
- * { width, height }.
+ * { width, height }, integers.
  */
 bool Call::input(int index, const char *name, cv::Size *out) {
     double numbers[2];
-    if (!numbersOf(_ctx, argument(index), SIZE_NAMES, 2, numbers)) {
-        return refuse(index, name, "{ width, height }");
+    int whole[2];
+    bool fits = numbersOf(_ctx, argument(index), SIZE_NAMES, 2, numbers) && intsOf(numbers, 2, whole);
+    if (!fits) {
+        return refuse(index, name, "{ width, height } of integers");
     }
 
-    *out = cv::Size((int)numbers[0], (int)numbers[1]);
+    *out = cv::Size(whole[0], whole[1]);
     return true;
 }
 
@@ -595,15 +640,17 @@ bool Call::input(int index, const char *name, cv::Size2f *out) {
 }
 
 /**
- * { x, y }.
+ * { x, y }, integers.
  */
 bool Call::input(int index, const char *name, cv::Point *out) {
     double numbers[2];
-    if (!numbersOf(_ctx, argument(index), POINT_NAMES, 2, numbers)) {
-        return refuse(index, name, "{ x, y }");
+    int whole[2];
+    bool fits = numbersOf(_ctx, argument(index), POINT_NAMES, 2, numbers) && intsOf(numbers, 2, whole);
+    if (!fits) {
+        return refuse(index, name, "{ x, y } of integers");
     }
 
-    *out = cv::Point((int)numbers[0], (int)numbers[1]);
+    *out = cv::Point(whole[0], whole[1]);
     return true;
 }
 
@@ -634,15 +681,17 @@ bool Call::input(int index, const char *name, cv::Point2d *out) {
 }
 
 /**
- * { x, y, width, height }.
+ * { x, y, width, height }, integers.
  */
 bool Call::input(int index, const char *name, cv::Rect *out) {
     double numbers[4];
-    if (!numbersOf(_ctx, argument(index), RECT_NAMES, 4, numbers)) {
-        return refuse(index, name, "{ x, y, width, height }");
+    int whole[4];
+    bool fits = numbersOf(_ctx, argument(index), RECT_NAMES, 4, numbers) && intsOf(numbers, 4, whole);
+    if (!fits) {
+        return refuse(index, name, "{ x, y, width, height } of integers");
     }
 
-    *out = cv::Rect((int)numbers[0], (int)numbers[1], (int)numbers[2], (int)numbers[3]);
+    *out = cv::Rect(whole[0], whole[1], whole[2], whole[3]);
     return true;
 }
 
@@ -727,15 +776,17 @@ bool Call::input(int index, const char *name, cv::RotatedRect *out) {
 }
 
 /**
- * { type, maxCount, epsilon }.
+ * { type, maxCount, epsilon }, type and maxCount integers.
  */
 bool Call::input(int index, const char *name, cv::TermCriteria *out) {
     double numbers[3];
-    if (!numbersOf(_ctx, argument(index), CRITERIA_NAMES, 3, numbers)) {
-        return refuse(index, name, "{ type, maxCount, epsilon }");
+    int whole[2];
+    bool fits = numbersOf(_ctx, argument(index), CRITERIA_NAMES, 3, numbers) && intsOf(numbers, 2, whole);
+    if (!fits) {
+        return refuse(index, name, "{ type, maxCount, epsilon }, type and maxCount integers");
     }
 
-    *out = cv::TermCriteria((int)numbers[0], (int)numbers[1], numbers[2]);
+    *out = cv::TermCriteria(whole[0], whole[1], numbers[2]);
     return true;
 }
 
@@ -744,12 +795,10 @@ bool Call::input(int index, const char *name, cv::TermCriteria *out) {
  */
 bool Call::input(int index, const char *name, std::vector<int> *out) {
     std::vector<double> numbers;
-    if (!numberList(_ctx, argument(index), &numbers)) {
-        return refuse(index, name, "a list of integers");
-    }
-
-    out->assign(numbers.begin(), numbers.end());
-    return true;
+    bool fits = numberList(_ctx, argument(index), &numbers);
+    out->resize(numbers.size());
+    fits = fits && intsOf(numbers.data(), (int)numbers.size(), out->data());
+    return fits || refuse(index, name, "a list of integers");
 }
 
 /**
@@ -785,14 +834,15 @@ bool Call::input(int index, const char *name, std::vector<cv::Point> *out) {
 
     for (JSValue item : items) {
         double numbers[2];
-        fits = fits && numbersOf(_ctx, item, POINT_NAMES, 2, numbers);
+        int whole[2];
+        fits = fits && numbersOf(_ctx, item, POINT_NAMES, 2, numbers) && intsOf(numbers, 2, whole);
         if (fits) {
-            out->push_back(cv::Point((int)numbers[0], (int)numbers[1]));
+            out->push_back(cv::Point(whole[0], whole[1]));
         }
     }
 
     freeAll(_ctx, &items);
-    return fits || refuse(index, name, "a list of { x, y }");
+    return fits || refuse(index, name, "a list of { x, y } of integers");
 }
 
 /**
@@ -812,6 +862,45 @@ bool Call::input(int index, const char *name, std::vector<cv::Point2f> *out) {
 
     freeAll(_ctx, &items);
     return fits || refuse(index, name, "a list of { x, y }");
+}
+
+/**
+ * A list of { x, y, width, height }.
+ */
+bool Call::input(int index, const char *name, std::vector<cv::Rect> *out) {
+    std::vector<JSValue> items;
+    bool fits = itemsOf(_ctx, argument(index), &items);
+
+    for (JSValue item : items) {
+        double numbers[4];
+        int whole[4];
+        fits = fits && numbersOf(_ctx, item, RECT_NAMES, 4, numbers) && intsOf(numbers, 4, whole);
+        if (fits) {
+            out->push_back(cv::Rect(whole[0], whole[1], whole[2], whole[3]));
+        }
+    }
+
+    freeAll(_ctx, &items);
+    return fits || refuse(index, name, "a list of { x, y, width, height } of integers");
+}
+
+/**
+ * A list of strings.
+ */
+bool Call::input(int index, const char *name, std::vector<std::string> *out) {
+    std::vector<JSValue> items;
+    bool fits = itemsOf(_ctx, argument(index), &items);
+
+    for (JSValue item : items) {
+        std::string text;
+        fits = fits && textOf(_ctx, item, &text);
+        if (fits) {
+            out->push_back(text);
+        }
+    }
+
+    freeAll(_ctx, &items);
+    return fits || refuse(index, name, "a list of strings without \\0");
 }
 
 /**
@@ -1041,6 +1130,26 @@ JSValue Call::value(const std::vector<cv::Point2f> &points) {
     return array;
 }
 
+JSValue Call::value(const std::vector<cv::Rect> &rects) {
+    JSValue array = JS_NewArray(_ctx);
+
+    for (size_t i = 0; i < rects.size(); i++) {
+        JS_SetPropertyUint32(_ctx, array, (uint32_t)i, value(rects[i]));
+    }
+
+    return array;
+}
+
+JSValue Call::value(const std::vector<std::string> &texts) {
+    JSValue array = JS_NewArray(_ctx);
+
+    for (size_t i = 0; i < texts.size(); i++) {
+        JS_SetPropertyUint32(_ctx, array, (uint32_t)i, value(texts[i]));
+    }
+
+    return array;
+}
+
 /**
  * 1. a value that failed: every value freed, undefined;
  * 2. none, one, or several in an array.
@@ -1087,6 +1196,21 @@ js::Value Call::results(std::initializer_list<JSValue> values) {
 js::Value Call::refused(const char *signatures) {
     const char *reason = _reason.empty() ? "wrong arguments" : _reason.c_str();
     return js::fail<js::TypeError>("cv.%s: %s; expected:\n%s", _function, reason, signatures);
+}
+
+
+// ### Guards ###################################################################
+
+/**
+ * The flag FileStorage_MEMORY, else an Error.
+ */
+bool fileStorageInMemory(Call *, int flags) {
+    bool isInMemory = (flags & cv::FileStorage::MEMORY) != 0;
+    if (!isInMemory) {
+        js::fail("cv.FileStorage: in memory only (FileStorage_MEMORY): files go through sys/fs");
+    }
+
+    return isInMemory;
 }
 
 } // namespace cvjs

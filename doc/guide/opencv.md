@@ -3,7 +3,8 @@
 The plugin `opencv` brings OpenCV 4, the library of image processing and
 computer vision, to qjsfx programs: color conversions, filters, thresholds,
 morphology, edges, contours, measures of shapes, histograms, geometric
-transforms. It gives the modules `core` and `imgproc` of OpenCV.
+transforms, the detection of faces and objects by cascades. It gives the
+modules `core`, `imgproc` and `objdetect` of OpenCV.
 
 ```js
 import * as cv from "plugin/opencv";
@@ -38,10 +39,13 @@ these translations:
 | `(5, 5)` for a size | `{ width: 5, height: 5 }` |
 | `(x, y)` for a point | `{ x, y }` |
 | `(x, y, w, h)` for a rectangle | `{ x, y, width, height }` |
+| an `int` (an argument, a field of a size, a point, a rectangle) | a whole number of an int's range (a fraction, `NaN` or `Infinity` throws a `TypeError`: `Math.round` it) |
+| a string | a string without `\0` (OpenCV would cut it there: a `TypeError`) |
 | `(255, 0, 0)` for a color or a scalar | `[255, 0, 0]` |
 | `ret, th = cv2.threshold(...)` | `const [ret, th] = cv.threshold(...)` |
 | `borderType=cv2.BORDER_REFLECT` | the argument at its place; those before it left at their default with `undefined` |
 | `cv2.error` | an `Error` with OpenCV's message |
+| `cv2.CascadeClassifier()` | `new cv.CascadeClassifier()` |
 
 `cv.NDArray` is the `NDArray` of `qjsfx/ndarray`, for a program that imports
 only OpenCV.
@@ -127,15 +131,75 @@ Python have them) is converted with `cv.cvtColor(image, cv.COLOR_BGR2RGB)`.
 
 ## Objects
 
-Some of OpenCV's tools are objects made by a function and used by their
-methods, as in Python:
+Some of OpenCV's tools are objects used by their methods, as in Python. Some
+are made by a function of `cv`, others by `new`:
 
 ```js
 const clahe = cv.createCLAHE(2.0, { width: 8, height: 8 });
 const equalized = clahe.apply(gray);
+
+const faces = new cv.CascadeClassifier();
 ```
 
-An object is freed by the garbage collector, or at once by `dispose()`.
+An object is freed by the garbage collector, or at once by `dispose()`. The
+classes given: `CLAHE`, `LineSegmentDetector`, `GeneralizedHoughBallard`,
+`GeneralizedHoughGuil`, `CascadeClassifier`, `FileStorage`, `FileNode`.
+
+A `FileNode` points into its `FileStorage` and keeps it alive: a node, and
+the nodes read from it, stay readable when the storage is collected or
+disposed. After the storage's `release()`, OpenCV refuses its nodes (an
+`Error`). Other content is read by a new `FileStorage`.
+
+## Files
+
+OpenCV never opens a file itself: the files go through `sys/fs` and its
+permissions (see [system](system.md)), or are imported into the package. A
+function of OpenCV that takes a file name is left out (`save`, `load`,
+`CascadeClassifier(filename)`); `FileStorage`, OpenCV's reader and writer of
+XML, YAML and JSON, works in memory only: the flag `FileStorage_MEMORY`,
+with the text of the file in place of its name, as in Python. Without it,
+`new cv.FileStorage()` throws an `Error`.
+
+Reading settings written by a program:
+
+```js
+import * as fs from "sys/fs";
+
+const text = new TextDecoder().decode(fs.readFileSync("settings.yml"));
+const settings = new cv.FileStorage(text, cv.FileStorage_READ | cv.FileStorage_MEMORY);
+const level = settings.getNode("level").real();
+```
+
+Writing them:
+
+```js
+const written = new cv.FileStorage("", cv.FileStorage_WRITE | cv.FileStorage_MEMORY | cv.FileStorage_FORMAT_YAML);
+written.write("level", 128);
+fs.writeFileSync("settings.yml", written.releaseAndGetString());
+```
+
+## Detecting faces
+
+A cascade of OpenCV (a file of its `data/haarcascades` or `data/lbpcascades`
+folder) is imported into the package as bytes, then read in memory:
+
+```js
+import cascadeFile from "./lbpcascade_frontalface_improved.xml" with { type: "bytes" };
+
+const text = new TextDecoder().decode(cascadeFile);
+const storage = new cv.FileStorage(text, cv.FileStorage_READ | cv.FileStorage_MEMORY);
+const faces = new cv.CascadeClassifier();
+faces.read(storage.getFirstTopLevelNode());
+
+// in update(): gray, smaller, then the faces as rectangles
+gray = cv.cvtColor(frame.pixels, cv.COLOR_RGBA2GRAY, gray);
+small = cv.resize(gray, { width: 640, height: 360 }, small, 0, 0, cv.INTER_AREA);
+const found = faces.detectMultiScale(small, 1.1, 4, 0, { width: 45, height: 45 });
+```
+
+The extension `.xml` is declared for the editor in a `.d.ts` of the project
+(see [project](project.md)). The demo `demos/faces` frames the faces the
+camera sees.
 
 ## Errors
 

@@ -533,14 +533,20 @@ pluginProject("opencv", "plugins/opencv", "opencv.d.ts", function()
         OPENCV_SOURCE .. "/include",
         OPENCV_SOURCE .. "/modules/core/include",
         OPENCV_SOURCE .. "/modules/imgproc/include",
+        OPENCV_SOURCE .. "/modules/objdetect/include",
+        OPENCV_SOURCE .. "/modules/calib3d/include",
+        OPENCV_SOURCE .. "/modules/features2d/include",
+        OPENCV_SOURCE .. "/modules/flann/include",
     }
 
     -- OpenCV's archives as link options, in the order they need each other
-    linkoptions {
-        '"' .. path.getabsolute(OPENCV_BUILD .. "/lib/libopencv_imgproc4140.a") .. '"',
-        '"' .. path.getabsolute(OPENCV_BUILD .. "/lib/libopencv_core4140.a") .. '"',
-        '"' .. path.getabsolute(OPENCV_BUILD .. "/3rdparty/lib/libzlib.a") .. '"',
-    }
+    -- (objdetect needs calib3d, which needs features2d and flann)
+    local modules = { "objdetect", "calib3d", "features2d", "flann", "imgproc", "core" }
+    for _, module in ipairs(modules) do
+        linkoptions { '"' .. path.getabsolute(OPENCV_BUILD .. "/lib/libopencv_" .. module .. "4140.a") .. '"' }
+    end
+
+    linkoptions { '"' .. path.getabsolute(OPENCV_BUILD .. "/3rdparty/lib/libzlib.a") .. '"' }
 
     -- the system's: CoCreateGuid (core)
     filter "system:windows"

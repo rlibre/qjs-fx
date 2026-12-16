@@ -1,0 +1,6 @@
+{
+    "name": "faces",
+    "window": { "title": "Visages", "width": 1280, "height": 768, "resizable": true },
+    "plugins": { "opencv": "1.0" },
+    "desktop": { "permissions": { "plugins": ["opencv"], "camera": true } }
+}

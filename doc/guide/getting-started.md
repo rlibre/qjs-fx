@@ -27,13 +27,13 @@ cd ../..
 
 It makes `3rdparty/SDL3-src/build-static/libSDL3.a`.
 
-The second is OpenCV 4, for the plugin `opencv` (see [OpenCV](opencv.md)), which links its modules `core` and `imgproc` statically. It is built once the same way, without anything else of OpenCV, and without what its CMake would download (`-DWITH_IPP=OFF`):
+The second is OpenCV 4, for the plugin `opencv` (see [OpenCV](opencv.md)), which links its modules `core`, `imgproc` and `objdetect` (with `calib3d`, `features2d` and `flann`, which `objdetect` needs) statically. It is built once the same way, without anything else of OpenCV, and without what its CMake would download (`-DWITH_IPP=OFF`):
 
 ```sh
 cd 3rdparty/opencv-src
 cmake -S opencv-4.14.0 -B build-static -G "Unix Makefiles" \
     -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-    -DBUILD_SHARED_LIBS=OFF -DBUILD_LIST=core,imgproc \
+    -DBUILD_SHARED_LIBS=OFF -DBUILD_LIST=core,imgproc,objdetect,calib3d,features2d,flann \
     -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOCS=OFF -DBUILD_opencv_apps=OFF \
     -DBUILD_JAVA=OFF -DBUILD_opencv_python3=OFF -DBUILD_opencv_python2=OFF -DBUILD_opencv_js=OFF \
     -DWITH_IPP=OFF -DWITH_ITT=OFF -DWITH_OPENCL=OFF -DWITH_LAPACK=OFF -DWITH_EIGEN=OFF -DWITH_OPENMP=OFF \
@@ -44,7 +44,7 @@ make -C build-static -j8
 cd ../..
 ```
 
-It makes `libopencv_core4140.a` and `libopencv_imgproc4140.a` in `3rdparty/opencv-src/build-static/lib`. Then, from the root of the repository:
+It makes a `libopencv_<module>4140.a` a module in `3rdparty/opencv-src/build-static/lib`. Then, from the root of the repository:
 
 ```sh
 premake5 gmake --cc=gcc --shell=posix

@@ -103,6 +103,34 @@ declare module "plugin/opencv" {
     const BORDER_REFLECT101: number;
     const BORDER_DEFAULT: number;
     const BORDER_ISOLATED: number;
+    const FileStorage_READ: number;
+    const FileStorage_WRITE: number;
+    const FileStorage_APPEND: number;
+    const FileStorage_MEMORY: number;
+    const FileStorage_FORMAT_MASK: number;
+    const FileStorage_FORMAT_AUTO: number;
+    const FileStorage_FORMAT_XML: number;
+    const FileStorage_FORMAT_YAML: number;
+    const FileStorage_FORMAT_JSON: number;
+    const FileStorage_BASE64: number;
+    const FileStorage_WRITE_BASE64: number;
+    const FileStorage_UNDEFINED: number;
+    const FileStorage_VALUE_EXPECTED: number;
+    const FileStorage_NAME_EXPECTED: number;
+    const FileStorage_INSIDE_MAP: number;
+    const FileNode_NONE: number;
+    const FileNode_INT: number;
+    const FileNode_REAL: number;
+    const FileNode_FLOAT: number;
+    const FileNode_STR: number;
+    const FileNode_STRING: number;
+    const FileNode_SEQ: number;
+    const FileNode_MAP: number;
+    const FileNode_TYPE_MASK: number;
+    const FileNode_FLOW: number;
+    const FileNode_UNIFORM: number;
+    const FileNode_EMPTY: number;
+    const FileNode_NAMED: number;
     const TermCriteria_COUNT: number;
     const TermCriteria_MAX_ITER: number;
     const TermCriteria_EPS: number;
@@ -547,6 +575,27 @@ declare module "plugin/opencv" {
     const COLORMAP_TWILIGHT_SHIFTED: number;
     const COLORMAP_TURBO: number;
     const COLORMAP_DEEPGREEN: number;
+    const CASCADE_DO_CANNY_PRUNING: number;
+    const CASCADE_SCALE_IMAGE: number;
+    const CASCADE_FIND_BIGGEST_OBJECT: number;
+    const CASCADE_DO_ROUGH_SEARCH: number;
+    const HOGDescriptor_L2Hys: number;
+    const HOGDescriptor_DEFAULT_NLEVELS: number;
+    const HOGDescriptor_DESCR_FORMAT_COL_BY_COL: number;
+    const HOGDescriptor_DESCR_FORMAT_ROW_BY_ROW: number;
+    const QRCodeEncoder_MODE_AUTO: number;
+    const QRCodeEncoder_MODE_NUMERIC: number;
+    const QRCodeEncoder_MODE_ALPHANUMERIC: number;
+    const QRCodeEncoder_MODE_BYTE: number;
+    const QRCodeEncoder_MODE_ECI: number;
+    const QRCodeEncoder_MODE_KANJI: number;
+    const QRCodeEncoder_MODE_STRUCTURED_APPEND: number;
+    const QRCodeEncoder_CORRECT_LEVEL_L: number;
+    const QRCodeEncoder_CORRECT_LEVEL_M: number;
+    const QRCodeEncoder_CORRECT_LEVEL_Q: number;
+    const QRCodeEncoder_CORRECT_LEVEL_H: number;
+    const QRCodeEncoder_ECI_SHIFT_JIS: number;
+    const QRCodeEncoder_ECI_UTF8: number;
 
     /**
      * Computes the source location of an extrapolated pixel.
@@ -635,9 +684,9 @@ declare module "plugin/opencv" {
     /**
      * Calculates the sum of array elements.
      *
-     * cv2: sum(src) -> retval
+     * cv2: sumElems(src) -> retval
      */
-    function sum(src: NDArray | number | number[]): number[];
+    function sumElems(src: NDArray | number | number[]): number[];
 
     /**
      * Checks for the presence of at least one non-zero array element.
@@ -1193,23 +1242,23 @@ declare module "plugin/opencv" {
     /**
      * wrap PCA::operator()
      *
-     * cv2: PCACompute(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues
-     */
-    function PCACompute(data: NDArray | number | number[], mean: NDArray | number | number[], eigenvectors?: NDArray | null, eigenvalues?: NDArray | null, maxComponents?: number): [NDArray, NDArray, NDArray];
-
-    /**
-     * wrap PCA::operator()
-     *
      * cv2: PCACompute(data, mean, retainedVariance[, eigenvectors]) -> mean, eigenvectors
      */
     function PCACompute(data: NDArray | number | number[], mean: NDArray | number | number[], retainedVariance: number, eigenvectors?: NDArray | null): [NDArray, NDArray];
 
     /**
-     * wrap PCA::operator()
+     * wrap PCA::operator() and add eigenvalues output parameter
      *
-     * cv2: PCACompute(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues
+     * cv2: PCACompute2(data, mean[, eigenvectors[, eigenvalues[, maxComponents]]]) -> mean, eigenvectors, eigenvalues
      */
-    function PCACompute(data: NDArray | number | number[], mean: NDArray | number | number[], retainedVariance: number, eigenvectors?: NDArray | null, eigenvalues?: NDArray | null): [NDArray, NDArray, NDArray];
+    function PCACompute2(data: NDArray | number | number[], mean: NDArray | number | number[], eigenvectors?: NDArray | null, eigenvalues?: NDArray | null, maxComponents?: number): [NDArray, NDArray, NDArray];
+
+    /**
+     * wrap PCA::operator() and add eigenvalues output parameter
+     *
+     * cv2: PCACompute2(data, mean, retainedVariance[, eigenvectors[, eigenvalues]]) -> mean, eigenvectors, eigenvalues
+     */
+    function PCACompute2(data: NDArray | number | number[], mean: NDArray | number | number[], retainedVariance: number, eigenvectors?: NDArray | null, eigenvalues?: NDArray | null): [NDArray, NDArray, NDArray];
 
     /**
      * wrap PCA::project
@@ -1499,11 +1548,11 @@ declare module "plugin/opencv" {
     function goodFeaturesToTrack(image: NDArray | number | number[], maxCorners: number, qualityLevel: number, minDistance: number, mask: NDArray | number | number[], blockSize: number, gradientSize: number, corners?: NDArray | null, useHarrisDetector?: boolean, k?: number): NDArray;
 
     /**
-     * Determines strong corners on an image.
+     * Same as above, but returns also quality measure of the detected corners.
      *
-     * cv2: goodFeaturesToTrack(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality
+     * cv2: goodFeaturesToTrackWithQuality(image, maxCorners, qualityLevel, minDistance, mask[, corners[, cornersQuality[, blockSize[, gradientSize[, useHarrisDetector[, k]]]]]]) -> corners, cornersQuality
      */
-    function goodFeaturesToTrack(image: NDArray | number | number[], maxCorners: number, qualityLevel: number, minDistance: number, mask: NDArray | number | number[], corners?: NDArray | null, cornersQuality?: NDArray | null, blockSize?: number, gradientSize?: number, useHarrisDetector?: boolean, k?: number): [NDArray, NDArray];
+    function goodFeaturesToTrackWithQuality(image: NDArray | number | number[], maxCorners: number, qualityLevel: number, minDistance: number, mask: NDArray | number | number[], corners?: NDArray | null, cornersQuality?: NDArray | null, blockSize?: number, gradientSize?: number, useHarrisDetector?: boolean, k?: number): [NDArray, NDArray];
 
     /**
      * Finds lines in a binary image using the standard Hough transform.
@@ -1648,23 +1697,23 @@ declare module "plugin/opencv" {
     /**
      * Calculates the integral of an image.
      *
-     * cv2: integral(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted
+     * cv2: integral3(src[, sum[, sqsum[, tilted[, sdepth[, sqdepth]]]]]) -> sum, sqsum, tilted
      */
-    function integral(src: NDArray | number | number[], sum?: NDArray | null, sqsum?: NDArray | null, tilted?: NDArray | null, sdepth?: number, sqdepth?: number): [NDArray, NDArray, NDArray];
+    function integral3(src: NDArray | number | number[], sum?: NDArray | null, sqsum?: NDArray | null, tilted?: NDArray | null, sdepth?: number, sqdepth?: number): [NDArray, NDArray, NDArray];
 
     /**
-     * Calculates the integral of an image.
+     * integral
      *
      * cv2: integral(src[, sum[, sdepth]]) -> sum
      */
     function integral(src: NDArray | number | number[], sum?: NDArray | null, sdepth?: number): NDArray;
 
     /**
-     * Calculates the integral of an image.
+     * integral2
      *
-     * cv2: integral(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum
+     * cv2: integral2(src[, sum[, sqsum[, sdepth[, sqdepth]]]]) -> sum, sqsum
      */
-    function integral(src: NDArray | number | number[], sum?: NDArray | null, sqsum?: NDArray | null, sdepth?: number, sqdepth?: number): [NDArray, NDArray];
+    function integral2(src: NDArray | number | number[], sum?: NDArray | null, sqsum?: NDArray | null, sdepth?: number, sqdepth?: number): [NDArray, NDArray];
 
     /**
      * Adds an image to the accumulator image.
@@ -1816,12 +1865,20 @@ declare module "plugin/opencv" {
     /**
      * Calculates the distance to the closest zero pixel for each pixel of the source image.
      *
-     * cv2: distanceTransform(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels
+     * cv2: distanceTransformWithLabels(src, distanceType, maskSize[, dst[, labels[, labelType]]]) -> dst, labels
      */
-    function distanceTransform(src: NDArray | number | number[], distanceType: number, maskSize: number, dst?: NDArray | null, labels?: NDArray | null, labelType?: number): [NDArray, NDArray];
+    function distanceTransformWithLabels(src: NDArray | number | number[], distanceType: number, maskSize: number, dst?: NDArray | null, labels?: NDArray | null, labelType?: number): [NDArray, NDArray];
 
     /**
-     * Calculates the distance to the closest zero pixel for each pixel of the source image.
+     * src 8-bit, single-channel (binary) source image.
+     *  dst Output image with calculated distances. It is a 8-bit or 32-bit floating-point,
+     * single-channel image of the same size as src .
+     *  distanceType Type of distance, see #DistanceTypes
+     *  maskSize Size of the distance transform mask, see #DistanceTransformMasks. In case of the
+     * #DIST_L1 or #DIST_C distance type, the parameter is forced to 3 because a \f$3\times 3\f$ mask gives
+     * the same result as \f$5\times 5\f$ or any larger aperture.
+     *  dstType Type of output image. It can be CV_8U or CV_32F. Type CV_8U can be used only for
+     * the first variant of the function and distanceType == #DIST_L1.
      *
      * cv2: distanceTransform(src, distanceType, maskSize[, dst[, dstType]]) -> dst
      */
@@ -1880,12 +1937,12 @@ declare module "plugin/opencv" {
     /**
      * computes the connected components labeled image of boolean image
      *
-     * cv2: connectedComponents(image, connectivity, ltype, ccltype[, labels]) -> retval, labels
+     * cv2: connectedComponentsWithAlgorithm(image, connectivity, ltype, ccltype[, labels]) -> retval, labels
      */
-    function connectedComponents(image: NDArray | number | number[], connectivity: number, ltype: number, ccltype: number, labels?: NDArray | null): [number, NDArray];
+    function connectedComponentsWithAlgorithm(image: NDArray | number | number[], connectivity: number, ltype: number, ccltype: number, labels?: NDArray | null): [number, NDArray];
 
     /**
-     * computes the connected components labeled image of boolean image
+     * connectedComponents
      *
      * cv2: connectedComponents(image[, labels[, connectivity[, ltype]]]) -> retval, labels
      */
@@ -1894,12 +1951,20 @@ declare module "plugin/opencv" {
     /**
      * computes the connected components labeled image of boolean image and also produces a statistics output for each label
      *
-     * cv2: connectedComponentsWithStats(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids
+     * cv2: connectedComponentsWithStatsWithAlgorithm(image, connectivity, ltype, ccltype[, labels[, stats[, centroids]]]) -> retval, labels, stats, centroids
      */
-    function connectedComponentsWithStats(image: NDArray | number | number[], connectivity: number, ltype: number, ccltype: number, labels?: NDArray | null, stats?: NDArray | null, centroids?: NDArray | null): [number, NDArray, NDArray, NDArray];
+    function connectedComponentsWithStatsWithAlgorithm(image: NDArray | number | number[], connectivity: number, ltype: number, ccltype: number, labels?: NDArray | null, stats?: NDArray | null, centroids?: NDArray | null): [number, NDArray, NDArray, NDArray];
 
     /**
-     * computes the connected components labeled image of boolean image and also produces a statistics output for each label
+     * image the 8-bit single-channel image to be labeled
+     *  labels destination labeled image
+     *  stats statistics output for each label, including the background label.
+     * Statistics are accessed via stats(label, COLUMN) where COLUMN is one of
+     * #ConnectedComponentsTypes, selecting the statistic. The data type is CV_32S.
+     *  centroids centroid output for each label, including the background label. Centroids are
+     * accessed via centroids(label, 0) for x and centroids(label, 1) for y. The data type CV_64F.
+     *  connectivity 8 or 4 for 8-way or 4-way connectivity respectively
+     *  ltype output image label type. Currently CV_32S and CV_16U are supported.
      *
      * cv2: connectedComponentsWithStats(image[, labels[, stats[, centroids[, connectivity[, ltype]]]]]) -> retval, labels, stats, centroids
      */
@@ -2230,6 +2295,13 @@ declare module "plugin/opencv" {
     function getFontScaleFromHeight(fontFace: number, pixelHeight: number, thickness?: number): number;
 
     /**
+     * groupRectangles
+     *
+     * cv2: groupRectangles(rectList, groupThreshold[, eps]) -> rectList, weights
+     */
+    function groupRectangles(rectList: Rect[], groupThreshold: number, eps?: number): [Rect[], number[]];
+
+    /**
      * CLAHE
      */
     class CLAHE {
@@ -2243,19 +2315,32 @@ declare module "plugin/opencv" {
         clear(): void;
 
         /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: CLAHE.write(fs)
+         */
+        write(fs: FileStorage): void;
+
+        /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: CLAHE.write(fs, name)
+         */
+        write(fs: FileStorage, name: string): void;
+
+        /**
+         * Reads algorithm parameters from a file storage
+         *
+         * cv2: CLAHE.read(fn)
+         */
+        read(fn: FileNode): void;
+
+        /**
          * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read
          *
          * cv2: CLAHE.empty() -> retval
          */
         empty(): boolean;
-
-        /**
-         * Saves the algorithm to a file.
-         * In order to make this method work, the derived class must implement Algorithm::write(FileStorage& fs).
-         *
-         * cv2: CLAHE.save(filename)
-         */
-        save(filename: string): void;
 
         /**
          * Returns the algorithm string identifier.
@@ -2342,19 +2427,32 @@ declare module "plugin/opencv" {
         clear(): void;
 
         /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: LineSegmentDetector.write(fs)
+         */
+        write(fs: FileStorage): void;
+
+        /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: LineSegmentDetector.write(fs, name)
+         */
+        write(fs: FileStorage, name: string): void;
+
+        /**
+         * Reads algorithm parameters from a file storage
+         *
+         * cv2: LineSegmentDetector.read(fn)
+         */
+        read(fn: FileNode): void;
+
+        /**
          * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read
          *
          * cv2: LineSegmentDetector.empty() -> retval
          */
         empty(): boolean;
-
-        /**
-         * Saves the algorithm to a file.
-         * In order to make this method work, the derived class must implement Algorithm::write(FileStorage& fs).
-         *
-         * cv2: LineSegmentDetector.save(filename)
-         */
-        save(filename: string): void;
 
         /**
          * Returns the algorithm string identifier.
@@ -2408,19 +2506,32 @@ declare module "plugin/opencv" {
         clear(): void;
 
         /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: GeneralizedHoughBallard.write(fs)
+         */
+        write(fs: FileStorage): void;
+
+        /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: GeneralizedHoughBallard.write(fs, name)
+         */
+        write(fs: FileStorage, name: string): void;
+
+        /**
+         * Reads algorithm parameters from a file storage
+         *
+         * cv2: GeneralizedHoughBallard.read(fn)
+         */
+        read(fn: FileNode): void;
+
+        /**
          * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read
          *
          * cv2: GeneralizedHoughBallard.empty() -> retval
          */
         empty(): boolean;
-
-        /**
-         * Saves the algorithm to a file.
-         * In order to make this method work, the derived class must implement Algorithm::write(FileStorage& fs).
-         *
-         * cv2: GeneralizedHoughBallard.save(filename)
-         */
-        save(filename: string): void;
 
         /**
          * Returns the algorithm string identifier.
@@ -2576,19 +2687,32 @@ declare module "plugin/opencv" {
         clear(): void;
 
         /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: GeneralizedHoughGuil.write(fs)
+         */
+        write(fs: FileStorage): void;
+
+        /**
+         * Stores algorithm parameters in a file storage
+         *
+         * cv2: GeneralizedHoughGuil.write(fs, name)
+         */
+        write(fs: FileStorage, name: string): void;
+
+        /**
+         * Reads algorithm parameters from a file storage
+         *
+         * cv2: GeneralizedHoughGuil.read(fn)
+         */
+        read(fn: FileNode): void;
+
+        /**
          * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read
          *
          * cv2: GeneralizedHoughGuil.empty() -> retval
          */
         empty(): boolean;
-
-        /**
-         * Saves the algorithm to a file.
-         * In order to make this method work, the derived class must implement Algorithm::write(FileStorage& fs).
-         *
-         * cv2: GeneralizedHoughGuil.save(filename)
-         */
-        save(filename: string): void;
 
         /**
          * Returns the algorithm string identifier.
@@ -2863,6 +2987,389 @@ declare module "plugin/opencv" {
          * cv2: GeneralizedHoughGuil.getPosThresh() -> retval
          */
         getPosThresh(): number;
+
+        /**
+         * Lets go of the object of OpenCV now (else when it is collected).
+         */
+        dispose(): void;
+    }
+
+    /**
+     * FileStorage
+     */
+    class FileStorage {
+        /**
+         * open()
+         *
+         * cv2: FileStorage()
+         */
+        constructor();
+
+        /**
+         * open()
+         *
+         * cv2: FileStorage(filename, flags[, encoding])
+         */
+        constructor(filename: string, flags: number, encoding?: string);
+
+        /**
+         * Checks whether the file is opened.
+         *
+         * cv2: FileStorage.isOpened() -> retval
+         */
+        isOpened(): boolean;
+
+        /**
+         * Closes the file and releases all the memory buffers.
+         *
+         * cv2: FileStorage.release()
+         */
+        release(): void;
+
+        /**
+         * Closes the file and releases all the memory buffers.
+         *
+         * cv2: FileStorage.releaseAndGetString() -> retval
+         */
+        releaseAndGetString(): string;
+
+        /**
+         * Returns the first element of the top-level mapping.
+         *       The first element of the top-level mapping.
+         *
+         * cv2: FileStorage.getFirstTopLevelNode() -> retval
+         */
+        getFirstTopLevelNode(): FileNode;
+
+        /**
+         * Returns the top-level mapping
+         *       streamidx Zero-based index of the stream. In most cases there is only one stream in the file.
+         *      However, YAML supports multiple streams and so there can be several.
+         *       The top-level mapping.
+         *
+         * cv2: FileStorage.root([streamidx]) -> retval
+         */
+        root(streamidx?: number): FileNode;
+
+        /**
+         * getNode
+         *
+         * cv2: FileStorage.getNode(nodename) -> retval
+         */
+        getNode(nodename: string): FileNode;
+
+        /**
+         * *  Simplified writing API to use with bindings.
+         *      *  name Name of the written object. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      *  val Value of the written object.
+         *
+         * cv2: FileStorage.write(name, val)
+         */
+        write(name: string, val: number): void;
+
+        /**
+         * *  Simplified writing API to use with bindings.
+         *      *  name Name of the written object. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      *  val Value of the written object.
+         *
+         * cv2: FileStorage.write(name, val)
+         */
+        write(name: string, val: number): void;
+
+        /**
+         * *  Simplified writing API to use with bindings.
+         *      *  name Name of the written object. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      *  val Value of the written object.
+         *
+         * cv2: FileStorage.write(name, val)
+         */
+        write(name: string, val: string): void;
+
+        /**
+         * *  Simplified writing API to use with bindings.
+         *      *  name Name of the written object. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      *  val Value of the written object.
+         *
+         * cv2: FileStorage.write(name, val)
+         */
+        write(name: string, val: NDArray | number | number[]): void;
+
+        /**
+         * *  Simplified writing API to use with bindings.
+         *      *  name Name of the written object. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      *  val Value of the written object.
+         *
+         * cv2: FileStorage.write(name, val)
+         */
+        write(name: string, val: string[]): void;
+
+        /**
+         * Writes a comment.
+         *
+         * cv2: FileStorage.writeComment(comment[, append])
+         */
+        writeComment(comment: string, append?: boolean): void;
+
+        /**
+         * Starts to write a nested structure (sequence or a mapping).
+         *      name name of the structure. When writing to sequences (a.k.a. "arrays"), pass an empty string.
+         *      flags type of the structure (FileNode::MAP or FileNode::SEQ (both with optional FileNode::FLOW)).
+         *      typeName optional name of the type you store. The effect of setting this depends on the storage format.
+         *     I.e. if the format has a specification for storing type information, this parameter is used.
+         *
+         * cv2: FileStorage.startWriteStruct(name, flags[, typeName])
+         */
+        startWriteStruct(name: string, flags: number, typeName?: string): void;
+
+        /**
+         * Finishes writing nested structure (should pair startWriteStruct())
+         *
+         * cv2: FileStorage.endWriteStruct()
+         */
+        endWriteStruct(): void;
+
+        /**
+         * Returns the current format.
+         *      *  The current format, see FileStorage::Mode
+         *
+         * cv2: FileStorage.getFormat() -> retval
+         */
+        getFormat(): number;
+
+        /**
+         * Lets go of the object of OpenCV now (else when it is collected).
+         */
+        dispose(): void;
+    }
+
+    /**
+     * FileNode
+     */
+    class FileNode {
+        /**
+         * The constructors.
+         *
+         * cv2: FileNode()
+         */
+        constructor();
+
+        /**
+         * nodename Name of an element in the mapping node.
+         *
+         * cv2: FileNode.getNode(nodename) -> retval
+         */
+        getNode(nodename: string): FileNode;
+
+        /**
+         * i Index of an element in the sequence node.
+         *
+         * cv2: FileNode.at(i) -> retval
+         */
+        at(i: number): FileNode;
+
+        /**
+         * Returns keys of a mapping node.
+         *       Keys of a mapping node.
+         *
+         * cv2: FileNode.keys() -> retval
+         */
+        keys(): string[];
+
+        /**
+         * Returns type of the node.
+         *       Type of the node. See FileNode::Type
+         *
+         * cv2: FileNode.type() -> retval
+         */
+        type(): number;
+
+        /**
+         * empty
+         *
+         * cv2: FileNode.empty() -> retval
+         */
+        empty(): boolean;
+
+        /**
+         * isNone
+         *
+         * cv2: FileNode.isNone() -> retval
+         */
+        isNone(): boolean;
+
+        /**
+         * isSeq
+         *
+         * cv2: FileNode.isSeq() -> retval
+         */
+        isSeq(): boolean;
+
+        /**
+         * isMap
+         *
+         * cv2: FileNode.isMap() -> retval
+         */
+        isMap(): boolean;
+
+        /**
+         * isInt
+         *
+         * cv2: FileNode.isInt() -> retval
+         */
+        isInt(): boolean;
+
+        /**
+         * isReal
+         *
+         * cv2: FileNode.isReal() -> retval
+         */
+        isReal(): boolean;
+
+        /**
+         * isString
+         *
+         * cv2: FileNode.isString() -> retval
+         */
+        isString(): boolean;
+
+        /**
+         * isNamed
+         *
+         * cv2: FileNode.isNamed() -> retval
+         */
+        isNamed(): boolean;
+
+        /**
+         * name
+         *
+         * cv2: FileNode.name() -> retval
+         */
+        name(): string;
+
+        /**
+         * size
+         *
+         * cv2: FileNode.size() -> retval
+         */
+        size(): number;
+
+        /**
+         * rawSize
+         *
+         * cv2: FileNode.rawSize() -> retval
+         */
+        rawSize(): number;
+
+        /**
+         * Internal method used when reading FileStorage.
+         *      Sets the type (int, real or string) and value of the previously created node.
+         *
+         * cv2: FileNode.real() -> retval
+         */
+        real(): number;
+
+        /**
+         * string
+         *
+         * cv2: FileNode.string() -> retval
+         */
+        string(): string;
+
+        /**
+         * mat
+         *
+         * cv2: FileNode.mat() -> retval
+         */
+        mat(): NDArray;
+
+        /**
+         * Lets go of the object of OpenCV now (else when it is collected).
+         */
+        dispose(): void;
+    }
+
+    /**
+     * CascadeClassifier
+     */
+    class CascadeClassifier {
+        /**
+         * constructor
+         *
+         * cv2: CascadeClassifier()
+         */
+        constructor();
+
+        /**
+         * Checks whether the classifier has been loaded.
+         *
+         * cv2: CascadeClassifier.empty() -> retval
+         */
+        empty(): boolean;
+
+        /**
+         * Reads a classifier from a FileStorage node.
+         *
+         * cv2: CascadeClassifier.read(node) -> retval
+         */
+        read(node: FileNode): boolean;
+
+        /**
+         * Detects objects of different sizes in the input image. The detected objects are returned as a list
+         *     of rectangles.
+         *
+         * cv2: CascadeClassifier.detectMultiScale(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects
+         */
+        detectMultiScale(image: NDArray | number | number[], scaleFactor?: number, minNeighbors?: number, flags?: number, minSize?: Size, maxSize?: Size): Rect[];
+
+        /**
+         * image Matrix of the type CV_8U containing an image where objects are detected.
+         *      objects Vector of rectangles where each rectangle contains the detected object, the
+         *     rectangles may be partially outside the original image.
+         *      numDetections Vector of detection numbers for the corresponding objects. An object's number
+         *     of detections is the number of neighboring positively classified rectangles that were joined
+         *     together to form the object.
+         *      scaleFactor Parameter specifying how much the image size is reduced at each image scale.
+         *      minNeighbors Parameter specifying how many neighbors each candidate rectangle should have
+         *     to retain it.
+         *      flags Parameter with the same meaning for an old cascade as in the function
+         *     cvHaarDetectObjects. It is not used for a new cascade.
+         *      minSize Minimum possible object size. Objects smaller than that are ignored.
+         *      maxSize Maximum possible object size. Objects larger than that are ignored. If `maxSize == minSize` model is evaluated on single scale.
+         *
+         * cv2: CascadeClassifier.detectMultiScale2(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize]]]]]) -> objects, numDetections
+         */
+        detectMultiScale2(image: NDArray | number | number[], scaleFactor?: number, minNeighbors?: number, flags?: number, minSize?: Size, maxSize?: Size): [Rect[], number[]];
+
+        /**
+         * This function allows you to retrieve the final stage decision certainty of classification.
+         *     For this, one needs to set `outputRejectLevels` on true and provide the `rejectLevels` and `levelWeights` parameter.
+         *     For each resulting detection, `levelWeights` will then contain the certainty of classification at the final stage.
+         *     This value can then be used to separate strong from weaker classifications.
+         *
+         * cv2: CascadeClassifier.detectMultiScale3(image[, scaleFactor[, minNeighbors[, flags[, minSize[, maxSize[, outputRejectLevels]]]]]]) -> objects, rejectLevels, levelWeights
+         */
+        detectMultiScale3(image: NDArray | number | number[], scaleFactor?: number, minNeighbors?: number, flags?: number, minSize?: Size, maxSize?: Size, outputRejectLevels?: boolean): [Rect[], number[], number[]];
+
+        /**
+         * isOldFormatCascade
+         *
+         * cv2: CascadeClassifier.isOldFormatCascade() -> retval
+         */
+        isOldFormatCascade(): boolean;
+
+        /**
+         * getOriginalWindowSize
+         *
+         * cv2: CascadeClassifier.getOriginalWindowSize() -> retval
+         */
+        getOriginalWindowSize(): Size;
+
+        /**
+         * getFeatureType
+         *
+         * cv2: CascadeClassifier.getFeatureType() -> retval
+         */
+        getFeatureType(): number;
 
         /**
          * Lets go of the object of OpenCV now (else when it is collected).
